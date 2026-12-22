@@ -47,6 +47,7 @@ import {
   DEMO_BLOCK_PINS,
   DEMO_EDGES,
   DEMO_EMERGENCY_ALERTS,
+  DEMO_LAYOUT_ID_PDF,
   DEMO_LAYOUTS,
   DEMO_NODES,
   DEMO_PROFILES,
@@ -390,6 +391,8 @@ export default function NairayahRoutesTrackerPage() {
   const [undoStack, setUndoStack] = useState<UndoSnapshot[]>([]);
   const [showUsersModal, setShowUsersModal] = useState(false);
   const [showLayoutsModal, setShowLayoutsModal] = useState(false);
+  const [isSeedingDefaultMap, setIsSeedingDefaultMap] = useState(false);
+  const autoSeedAttemptedRef = useRef(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -400,9 +403,9 @@ export default function NairayahRoutesTrackerPage() {
   }, []);
 
   // Load Supabase data for authenticated users
-  const loadSupabaseData = useCallback(async () => {
+  const loadSupabaseData = useCallback(async (): Promise<SiteLayout[]> => {
     const supabase = getSupabaseBrowserClient();
-    if (!supabase) return;
+    if (!supabase) return [];
 
     const [layoutsRes, nodesRes, edgesRes, recRes, pinsRes, alertsRes, profRes] =
       await Promise.all([
@@ -427,7 +430,8 @@ export default function NairayahRoutesTrackerPage() {
           .order("created_at", { ascending: true }),
       ]);
 
-    if (layoutsRes.data) setLayouts(layoutsRes.data as SiteLayout[]);
+    const loadedLayouts = (layoutsRes.data as SiteLayout[]) ?? [];
+    if (layoutsRes.data) setLayouts(loadedLayouts);
     if (nodesRes.data) setAllNodes(nodesRes.data as MapNode[]);
     if (edgesRes.data) setAllEdges(edgesRes.data as RoadEdge[]);
     if (recRes.data)
@@ -436,7 +440,115 @@ export default function NairayahRoutesTrackerPage() {
     if (alertsRes.data)
       setAllEmergencyAlerts(alertsRes.data as EmergencyAlert[]);
     if (profRes.data) setProfiles(profRes.data as Profile[]);
+    return loadedLayouts;
   }, []);
+
+  // Seed the Nairyah EPC Master Layout + clean road network into an empty live Supabase database
+  const seedDefaultLayoutToSupabase = useCallback(
+    async (adminEmail: string) => {
+      const supabase = getSupabaseBrowserClient();
+      if (!supabase) return;
+      setIsSeedingDefaultMap(true);
+      try {
+        const { count } = await supabase
+          .from("layouts")
+          .select("id", { count: "exact", head: true });
+        if ((count ?? 0) > 0) {
+          await loadSupabaseData();
+          return;
+        }
+
+        const defaultLayout =
+          DEMO_LAYOUTS.find((l) => l.id === DEMO_LAYOUT_ID_PDF) ??
+          DEMO_LAYOUTS[0];
+
+        const { data: insertedLayout, error: layoutErr } = await supabase
+          .from("layouts")
+          .insert({
+            name: defaultLayout.name,
+            image_url: defaultLayout.image_url,
+            is_active: true,
+            uploaded_by_email: adminEmail,
+          })
+          .select("*")
+          .single();
+
+        if (layoutErr || !insertedLayout) {
+          showToast(
+            `Could not load default map: ${layoutErr?.message || "Unknown error"}`
+          );
+          return;
+        }
+
+        const layoutId = insertedLayout.id as string;
+        const sourceNodes = DEMO_NODES.filter(
+          (n) => n.layout_id === defaultLayout.id
+        );
+        const nodeIdMap = new Map<string, string>();
+        const nodeRows = sourceNodes.map((n) => {
+          const newId = crypto.randomUUID();
+          nodeIdMap.set(n.id, newId);
+          return {
+            id: newId,
+            layout_id: layoutId,
+            x_percent: n.x_percent,
+            y_percent: n.y_percent,
+            label: n.label,
+            full_name: n.full_name ?? null,
+            node_type: n.node_type,
+          };
+        });
+
+        if (nodeRows.length > 0) {
+          const { error: nodesErr } = await supabase
+            .from("map_nodes")
+            .insert(nodeRows);
+          if (nodesErr) {
+            showToast(`Map loaded, but areas failed: ${nodesErr.message}`);
+          }
+        }
+
+        const sourceEdges = DEMO_EDGES.filter(
+          (e) => e.layout_id === defaultLayout.id
+        );
+        const edgeRows = sourceEdges
+          .map((e) => {
+            const fromId = nodeIdMap.get(e.from_node_id);
+            const toId = nodeIdMap.get(e.to_node_id);
+            if (!fromId || !toId) return null;
+            return {
+              id: crypto.randomUUID(),
+              layout_id: layoutId,
+              from_node_id: fromId,
+              to_node_id: toId,
+              road_name: e.road_name,
+              status: "open" as RoadStatus,
+              is_safety_recommended: false,
+              reason: null,
+              updated_by_email: adminEmail,
+            };
+          })
+          .filter((row): row is NonNullable<typeof row> => row !== null);
+
+        if (edgeRows.length > 0) {
+          const { error: edgesErr } = await supabase
+            .from("road_edges")
+            .insert(edgeRows);
+          if (edgesErr) {
+            showToast(`Map loaded, but roads failed: ${edgesErr.message}`);
+          }
+        }
+
+        await loadSupabaseData();
+        showToast(
+          "Nairyah EPC Master Layout & road network loaded into the live app!"
+        );
+      } finally {
+        setIsSeedingDefaultMap(false);
+      }
+    },
+    [loadSupabaseData, showToast]
+  );
 
   const syncSupabaseProfile = useCallback(async () => {
     const supabase = getSupabaseBrowserClient();
@@ -508,10 +620,18 @@ export default function NairayahRoutesTrackerPage() {
     setMode(activeProf.role === "safety" ? "safety" : "medical");
 
     if (activeProf.status === "approved") {
-      await loadSupabaseData();
+      const loadedLayouts = await loadSupabaseData();
+      if (
+        activeProf.role === "admin" &&
+        loadedLayouts.length === 0 &&
+        !autoSeedAttemptedRef.current
+      ) {
+        autoSeedAttemptedRef.current = true;
+        await seedDefaultLayoutToSupabase(activeProf.email);
+      }
     }
     setAuthChecked(true);
-  }, [loadSupabaseData]);
+  }, [loadSupabaseData, seedDefaultLayoutToSupabase]);
 
   // Initialize Supabase auth listener
   useEffect(() => {
@@ -3793,16 +3913,29 @@ export default function NairayahRoutesTrackerPage() {
           ) : (
             <div className="h-full flex flex-col items-center justify-center p-6 text-center space-y-3">
               <p className="text-slate-300 font-semibold">
-                No active site layout uploaded yet.
+                {isSeedingDefaultMap
+                  ? "Loading Nairyah EPC Master Layout & road network..."
+                  : "No active site layout uploaded yet."}
               </p>
-              {canUseAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setShowLayoutsModal(true)}
-                  className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer"
-                >
-                  Upload Site Layout Image
-                </button>
+              {canUseAdmin && !isSeedingDefaultMap && (
+                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      seedDefaultLayoutToSupabase(currentUser.email)
+                    }
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer shadow-lg shadow-emerald-600/25"
+                  >
+                    Load Nairyah EPC Master Map
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowLayoutsModal(true)}
+                    className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer"
+                  >
+                    Upload Custom Layout Image
+                  </button>
+                </div>
               )}
             </div>
           )}
