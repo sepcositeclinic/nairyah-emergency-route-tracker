@@ -2158,7 +2158,7 @@ export default function NairayahRoutesTrackerPage() {
   if (!authChecked) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-300 text-sm">
-        Loading Nairyah Emergency Route Tracker...
+        Loading Nairyah-1 IPP Emergency Route Tracking...
       </div>
     );
   }
@@ -2222,7 +2222,7 @@ export default function NairayahRoutesTrackerPage() {
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
               {isRejected
                 ? "Your access request was declined or revoked by the Project Admin. Please contact the Site Medical Lead / Admin if you believe this is a mistake."
-                : "Your staff account has been submitted successfully. As soon as the Project Admin approves your account, you will automatically receive access to Nairyah Emergency Route Tracker."}
+                : "Your staff account has been submitted successfully. As soon as the Project Admin approves your account, you will automatically receive access to Nairyah-1 IPP Emergency Route Tracking."}
             </p>
           </div>
 
@@ -2341,7 +2341,7 @@ export default function NairayahRoutesTrackerPage() {
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
               <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-white truncate drop-shadow">
-                Nairyah Emergency Route Tracker
+                Nairyah-1 IPP Emergency Route Tracking
               </h1>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950/85 border border-emerald-400/55 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.28)] shrink-0">
                 <span
@@ -2358,8 +2358,9 @@ export default function NairayahRoutesTrackerPage() {
                   : "Syncing..."}
               </span>
             </div>
-            <div className="flex items-center gap-2 text-[11px] text-sky-200/70 truncate">
-              <span className="font-medium text-sky-300/90">Safety First • Always</span>
+            <div className="flex items-center gap-2 text-[11px] text-sky-200/80 truncate">
+              <span className="font-semibold text-sky-300 truncate">Prepared by Dr. Sami Ullah, Company Physician Sepco3</span>
+              <span className="hidden lg:inline text-sky-300/70 border-l border-sky-500/25 pl-2">Safety First • Always</span>
               {liveClock && (
                 <span className="hidden xl:inline-flex items-center gap-1 text-slate-300/80 border-l border-sky-500/25 pl-2 tabular-nums">
                   <Clock className="w-3 h-3 text-sky-400" />

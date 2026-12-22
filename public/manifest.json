@@ -1,7 +1,7 @@
 {
-  "name": "Nairyah Emergency Route Tracker",
-  "short_name": "Nairyah ERT",
-  "description": "Live emergency medical routing, road closure tracking, and Safety-recommended alternate routes for the Nairyah project site.",
+  "name": "Nairyah-1 IPP Emergency Route Tracking",
+  "short_name": "Nairyah-1 ERT",
+  "description": "Live emergency medical routing, road closure tracking, and Safety-recommended alternate routes for the Nairyah-1 IPP project site. Prepared by Dr. Sami Ullah, Company Physician Sepco3.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

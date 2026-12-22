@@ -5,14 +5,14 @@ import PwaRegister from "@/components/PwaRegister";
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
 export const metadata: Metadata = {
-  title: "Nairyah Emergency Route Tracker",
+  title: "Nairyah-1 IPP Emergency Route Tracking",
   description:
-    "Live emergency medical routing, road closure tracking, and Safety-recommended alternate routes for the Nairyah project site.",
+    "Live emergency medical routing, road closure tracking, and Safety-recommended alternate routes for the Nairyah-1 IPP project site. Prepared by Dr. Sami Ullah, Company Physician Sepco3.",
   manifest: `${basePath}/manifest.json`,
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Nairyah ERT",
+    title: "Nairyah-1 ERT",
   },
   icons: {
     icon: [

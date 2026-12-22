@@ -211,9 +211,12 @@ export default function AuthScreen({
           </div>
           <div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-              Nairyah Emergency Route Tracker
+              Nairyah-1 IPP Emergency Route Tracking
             </h1>
-            <p className="text-xs sm:text-sm text-slate-400 mt-1">
+            <p className="text-xs sm:text-sm font-semibold text-sky-300 mt-1">
+              Prepared by Dr. Sami Ullah, Company Physician Sepco3
+            </p>
+            <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5">
               Site Emergency Medical Routing &amp; Live Road Closures
             </p>
           </div>

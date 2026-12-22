@@ -29,7 +29,7 @@ export default function AuthCallbackPage() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-200 flex items-center justify-center p-6 text-sm">
-      Signing you in to Nairyah Emergency Route Tracker...
+      Signing you in to Nairyah-1 IPP Emergency Route Tracking...
     </div>
   );
 }

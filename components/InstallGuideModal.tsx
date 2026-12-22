@@ -26,7 +26,7 @@ export default function InstallGuideModal({
             </div>
             <div>
               <h2 className="text-base font-bold text-white">
-                Install Nairyah Emergency Route Tracker
+                Install Nairyah-1 IPP Emergency Route Tracking
               </h2>
               <p className="text-xs text-slate-400">
                 Works on iPhone, Android, Mac, Windows &amp; tablets
@@ -69,7 +69,7 @@ export default function InstallGuideModal({
               </li>
               <li>
                 3. Tap <strong className="text-white">Add</strong> to place the
-                Nairyah ERT icon on your Home Screen.
+                Nairyah-1 ERT icon on your Home Screen.
               </li>
             </ol>
           </div>
@@ -105,7 +105,7 @@ export default function InstallGuideModal({
             <p className="text-slate-300 leading-relaxed">
               Click the <strong className="text-white">Install</strong> icon in the
               address bar (or menu <strong className="text-white">⋮ → Save and share → Install</strong>)
-              to pin Nairyah Emergency Route Tracker to your Desktop &amp; Taskbar.
+              to pin Nairyah-1 IPP Emergency Route Tracking to your Desktop &amp; Taskbar.
             </p>
           </div>
         </div>

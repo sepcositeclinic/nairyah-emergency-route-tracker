@@ -25,12 +25,48 @@ export default function PwaRegister() {
     }
 
     const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloading = false;
+    let registrationRef: ServiceWorkerRegistration | null = null;
+
+    const handleControllerChange = () => {
+      if (!hadController || reloading) return;
+      reloading = true;
+      window.location.reload();
+    };
+
+    const checkForUpdates = () => {
+      if (document.visibilityState === "visible") {
+        registrationRef?.update().catch(() => {});
+      }
+    };
+
+    navigator.serviceWorker.addEventListener(
+      "controllerchange",
+      handleControllerChange
+    );
+    document.addEventListener("visibilitychange", checkForUpdates);
+
+    const intervalId = window.setInterval(() => {
+      registrationRef?.update().catch(() => {});
+    }, 15 * 60 * 1000);
+
     navigator.serviceWorker
       .register(`${basePath}/sw.js`, { updateViaCache: "none" })
       .then((reg) => {
+        registrationRef = reg;
         reg.update().catch(() => {});
       })
       .catch((err) => console.warn("SW registration skipped:", err));
+
+    return () => {
+      navigator.serviceWorker.removeEventListener(
+        "controllerchange",
+        handleControllerChange
+      );
+      document.removeEventListener("visibilitychange", checkForUpdates);
+      window.clearInterval(intervalId);
+    };
   }, []);
 
   return null;
