@@ -762,6 +762,11 @@ export default function NairayahRoutesTrackerPage() {
 
   const primaryUnacknowledgedAlert = unacknowledgedAlerts[0] ?? null;
 
+  // Emergency alarms (siren, flashing overlay, strobe banner, notifications)
+  // go ONLY to the Medical Team and Admins — never to Site Safety accounts.
+  const receivesEmergencyAlarm =
+    currentUser?.role === "medical" || currentUser?.role === "admin";
+
   const activeEmergency = useMemo(
     () =>
       emergencyAlerts.find((a) => a.id === activeEmergencyId) ??
@@ -796,7 +801,7 @@ export default function NairayahRoutesTrackerPage() {
     return () => window.clearInterval(timer);
   }, []);
 
-  // AUTO-NOTIFICATION + AUTO-ROUTE MAPPING whenever a new Emergency Alarm arrives!
+  // AUTO-NOTIFICATION + AUTO-ROUTE MAPPING whenever a new Emergency Alarm arrives (Medical & Admins only)
   useEffect(() => {
     const brandNew = emergencyAlerts.find(
       (a) => a.status === "active" && !seenAlertIdsRef.current.has(a.id)
@@ -804,6 +809,7 @@ export default function NairayahRoutesTrackerPage() {
     if (!brandNew) return;
 
     seenAlertIdsRef.current.add(brandNew.id);
+    if (!receivesEmergencyAlarm) return;
 
     // 1. Automatically lock emergency routing onto the exact emergency point & shortest open route
     setActiveEmergencyId(brandNew.id);
@@ -833,11 +839,11 @@ export default function NairayahRoutesTrackerPage() {
     showToast(
       `EMERGENCY ALARM at ${brandNew.location_name} — Siren sounding until acknowledged!`
     );
-  }, [emergencyAlerts, showToast]);
+  }, [emergencyAlerts, receivesEmergencyAlarm, showToast]);
 
-  // CONTINUOUS 1-MINUTE+ EMERGENCY SIREN LOOP until acknowledged, resolved, or muted
+  // CONTINUOUS 1-MINUTE+ EMERGENCY SIREN LOOP until acknowledged, resolved, or muted (Medical & Admins only)
   useEffect(() => {
-    if (!primaryUnacknowledgedAlert) {
+    if (!receivesEmergencyAlarm || !primaryUnacknowledgedAlert) {
       stopEmergencySiren();
       setAlarmSecondsLeft(0);
       return;
@@ -885,6 +891,7 @@ export default function NairayahRoutesTrackerPage() {
       stopEmergencySiren();
     };
   }, [
+    receivesEmergencyAlarm,
     primaryUnacknowledgedAlert?.id,
     primaryUnacknowledgedAlert?.created_at,
     soundMuted,
@@ -2401,9 +2408,9 @@ export default function NairayahRoutesTrackerPage() {
       </header>
 
       {/* =====================================================================
-          FLASHING EMERGENCY SCREEN PERIMETER BORDER (UNTIL ACKNOWLEDGED)
+          FLASHING EMERGENCY SCREEN PERIMETER BORDER (MEDICAL & ADMINS ONLY)
          ===================================================================== */}
-      {unacknowledgedAlerts.length > 0 && (
+      {receivesEmergencyAlarm && unacknowledgedAlerts.length > 0 && (
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 z-40 animate-emergency-border"
@@ -2411,9 +2418,10 @@ export default function NairayahRoutesTrackerPage() {
       )}
 
       {/* =====================================================================
-          HIGH-VISIBILITY EMERGENCY ALARM OVERLAY CARD (UNTIL ACKNOWLEDGED)
+          HIGH-VISIBILITY EMERGENCY ALARM OVERLAY CARD (MEDICAL & ADMINS ONLY)
          ===================================================================== */}
-      {primaryUnacknowledgedAlert &&
+      {receivesEmergencyAlarm &&
+        primaryUnacknowledgedAlert &&
         minimizedAlarmId !== primaryUnacknowledgedAlert.id && (
           <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="w-full max-w-lg rounded-3xl overflow-hidden border-2 border-red-400 shadow-2xl shadow-red-950/90 bg-slate-950 text-white">
@@ -2503,9 +2511,9 @@ export default function NairayahRoutesTrackerPage() {
         )}
 
       {/* =====================================================================
-          LIVE EMERGENCY ALARM NOTIFICATION BANNER (AUTO-ALERT + AUTO-ROUTE)
+          LIVE EMERGENCY ALARM NOTIFICATION BANNER (MEDICAL & ADMINS ONLY)
          ===================================================================== */}
-      {emergencyAlerts.length > 0 && activeEmergency && (
+      {receivesEmergencyAlarm && emergencyAlerts.length > 0 && activeEmergency && (
         <div
           className={`shrink-0 text-white px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-xl z-30 ${
             activeEmergency.status === "active"
