@@ -17,8 +17,10 @@ import {
   UserPlus,
 } from "lucide-react";
 import {
+  getKeepLoggedInPreference,
   getSupabaseBrowserClient,
   isSupabaseConfigured,
+  setKeepLoggedInPreference,
 } from "@/lib/supabase/client";
 import type { Profile, UserRole } from "@/types/database";
 
@@ -65,6 +67,9 @@ export default function AuthScreen({
   );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [keepLoggedIn, setKeepLoggedIn] = useState<boolean>(() =>
+    getKeepLoggedInPreference()
+  );
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
@@ -80,6 +85,7 @@ export default function AuthScreen({
       });
       return;
     }
+    setKeepLoggedInPreference(keepLoggedIn);
     setLoading(true);
     setFeedback(null);
     const { error } = await supabase.auth.signInWithOAuth({
@@ -143,6 +149,7 @@ export default function AuthScreen({
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
 
+    setKeepLoggedInPreference(keepLoggedIn);
     setLoading(true);
     try {
       if (authView === "signup") {
@@ -434,6 +441,22 @@ export default function AuthScreen({
                   />
                 </div>
               )}
+
+              <label className="flex items-center gap-2.5 pt-1 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={keepLoggedIn}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setKeepLoggedIn(checked);
+                    setKeepLoggedInPreference(checked);
+                  }}
+                  className="h-4 w-4 rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-emerald-500/40 accent-emerald-500 cursor-pointer"
+                />
+                <span className="text-xs text-slate-200 font-medium">
+                  Always keep me logged in on this device
+                </span>
+              </label>
             </div>
 
             {feedback && (
