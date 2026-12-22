@@ -329,7 +329,9 @@ export default function NairayahRoutesTrackerPage() {
 
   // UI & mode state
   const [mode, setMode] = useState<AppMode>("medical");
-  const [mobilePanelOpen, setMobilePanelOpen] = useState(true);
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
+  const [isMobileLandscape, setIsMobileLandscape] = useState(false);
+  const [isMapFullscreen, setIsMapFullscreen] = useState(false);
   const [zoneSearch, setZoneSearch] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
@@ -401,6 +403,74 @@ export default function NairayahRoutesTrackerPage() {
       setToast((prev) => (prev === msg ? null : prev));
     }, 3600);
   }, []);
+
+  // Detect mobile landscape orientation for automatic full-screen map mode
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia(
+      "(max-height: 540px) and (orientation: landscape)"
+    );
+    const updateOrientation = () => {
+      const landscape =
+        mq.matches ||
+        (window.innerWidth > window.innerHeight && window.innerHeight <= 540);
+      setIsMobileLandscape(landscape);
+      if (landscape) {
+        setMobilePanelOpen(false);
+      }
+    };
+    updateOrientation();
+    mq.addEventListener?.("change", updateOrientation);
+    window.addEventListener("resize", updateOrientation);
+    window.addEventListener("orientationchange", updateOrientation);
+    return () => {
+      mq.removeEventListener?.("change", updateOrientation);
+      window.removeEventListener("resize", updateOrientation);
+      window.removeEventListener("orientationchange", updateOrientation);
+    };
+  }, []);
+
+  const handleToggleFullscreen = useCallback(async () => {
+    setIsMapFullscreen((prev) => {
+      const next = !prev;
+      if (next) {
+        setMobilePanelOpen(false);
+        try {
+          if (
+            document.documentElement.requestFullscreen &&
+            !document.fullscreenElement
+          ) {
+            document.documentElement
+              .requestFullscreen()
+              .then(() => {
+                const orient = window.screen?.orientation as
+                  | (ScreenOrientation & { lock?: (o: string) => Promise<void> })
+                  | undefined;
+                orient?.lock?.("landscape").catch(() => {});
+              })
+              .catch(() => {});
+          }
+        } catch {
+          // Graceful CSS fullscreen fallback on iOS Safari
+        }
+      } else {
+        try {
+          const orient = window.screen?.orientation as
+            | (ScreenOrientation & { unlock?: () => void })
+            | undefined;
+          orient?.unlock?.();
+          if (document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+          }
+        } catch {
+          // Ignore exit errors
+        }
+      }
+      return next;
+    });
+  }, []);
+
+  const isImmersiveMap = isMapFullscreen || isMobileLandscape;
 
   // Load Supabase data for authenticated users
   const loadSupabaseData = useCallback(async (): Promise<SiteLayout[]> => {
@@ -2312,8 +2382,9 @@ export default function NairayahRoutesTrackerPage() {
   return (
     <div className="h-[100dvh] w-screen cmd-bg text-slate-100 flex flex-col overflow-hidden">
       {/* =====================================================================
-          TOP HEADER BAR (COMMAND CENTER DESIGN)
+          TOP HEADER BAR (COMMAND CENTER DESIGN — HIDDEN IN IMMERSIVE LANDSCAPE/FULLSCREEN)
          ===================================================================== */}
+      {!isImmersiveMap && (
       <header className="shrink-0 cmd-header backdrop-blur-md px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 z-30">
         <div className="flex items-center gap-3 min-w-0">
           {/* Shield + Medical Cross Emblem */}
@@ -2527,6 +2598,7 @@ export default function NairayahRoutesTrackerPage() {
           </button>
         </div>
       </header>
+      )}
 
       {/* =====================================================================
           FLASHING EMERGENCY SCREEN PERIMETER BORDER (MEDICAL & ADMINS ONLY)
@@ -2544,8 +2616,8 @@ export default function NairayahRoutesTrackerPage() {
       {receivesEmergencyAlarm &&
         primaryUnacknowledgedAlert &&
         minimizedAlarmId !== primaryUnacknowledgedAlert.id && (
-          <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="w-full max-w-lg rounded-3xl overflow-hidden border-2 border-red-400 shadow-2xl shadow-red-950/90 bg-slate-950 text-white">
+          <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+            <div className="w-full max-w-lg max-h-[calc(100dvh-16px)] overflow-y-auto rounded-3xl border-2 border-red-400 shadow-2xl shadow-red-950/90 bg-slate-950 text-white">
               {/* Strobe & Hazard Header */}
               <div className="animate-emergency-strobe emergency-hazard-stripes px-5 py-4 border-b-2 border-amber-300/80 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
@@ -2737,36 +2809,118 @@ export default function NairayahRoutesTrackerPage() {
           MAIN WORKSPACE
          ===================================================================== */}
       <div className="flex-1 flex flex-col-reverse lg:flex-row min-h-0 relative">
-        {/* LEFT SIDEBAR / MOBILE BOTTOM SHEET */}
+        {/* Backdrop for slide-over drawer in immersive landscape/fullscreen mode */}
+        {isImmersiveMap && mobilePanelOpen && (
+          <div
+            onClick={() => setMobilePanelOpen(false)}
+            className="fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-[2px]"
+            aria-hidden="true"
+          />
+        )}
+
+        {/* LEFT SIDEBAR / MOBILE BOTTOM SHEET / LANDSCAPE SLIDE-OVER DRAWER */}
         <aside
-          className={`shrink-0 cmd-panel backdrop-blur-md border-t lg:border-t-0 lg:border-r w-full lg:w-[385px] flex flex-col transition-all z-20 ${
-            mobilePanelOpen
-              ? "max-h-[48vh] lg:max-h-none"
-              : "max-h-12 lg:max-h-none"
-          }`}
+          className={
+            isImmersiveMap
+              ? mobilePanelOpen
+                ? "fixed inset-y-0 left-0 z-40 w-[330px] max-w-[88vw] cmd-panel backdrop-blur-md border-r border-sky-500/30 flex flex-col shadow-2xl"
+                : "hidden"
+              : `shrink-0 cmd-panel backdrop-blur-md border-t lg:border-t-0 lg:border-r w-full lg:w-[385px] flex flex-col transition-all z-20 ${
+                  mobilePanelOpen
+                    ? "max-h-[48vh] lg:max-h-none"
+                    : "max-h-12 lg:max-h-none"
+                }`
+          }
         >
-          <button
-            type="button"
-            onClick={() => setMobilePanelOpen((v) => !v)}
-            className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-sky-500/20 text-xs font-bold text-slate-100 cursor-pointer"
-          >
-            <span className="truncate">
-              {mode === "medical" &&
-                (activeTargetLabel
-                  ? `Route to ${activeTargetLabel}`
-                  : `All ${allSearchablePoints.length} Named Site Points`)}
-              {mode === "safety" &&
-                (isPickingAlternate
-                  ? "Marking Safety Alternate Route..."
-                  : "Site Safety Controls, Alarms & Closures")}
-              {mode === "admin" && "Admin Map Editor & Layout Tools"}
-            </span>
-            {mobilePanelOpen ? (
-              <ChevronDown className="w-4 h-4 text-sky-300" />
-            ) : (
-              <ChevronUp className="w-4 h-4 text-sky-300" />
-            )}
-          </button>
+          {isImmersiveMap ? (
+            <div className="shrink-0 px-3 py-2.5 border-b border-sky-500/25 space-y-2 bg-[#040c1f]/90">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-white truncate">
+                  Nairyah-1 IPP Controls
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobilePanelOpen(false)}
+                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                  aria-label="Close menu"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("medical");
+                    setIsPickingAlternate(false);
+                  }}
+                  className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                    mode === "medical"
+                      ? "cmd-pill-active-blue text-white"
+                      : "bg-slate-900 text-slate-300"
+                  }`}
+                >
+                  Emergency
+                </button>
+                {canUseSafety && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("safety");
+                      setIsPickingAnyDestination(false);
+                    }}
+                    className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      mode === "safety"
+                        ? "cmd-pill-active-amber text-slate-950"
+                        : "bg-slate-900 text-slate-300"
+                    }`}
+                  >
+                    Safety
+                  </button>
+                )}
+                {canUseAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("admin");
+                      setIsPickingAlternate(false);
+                      setIsPickingAnyDestination(false);
+                    }}
+                    className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      mode === "admin"
+                        ? "cmd-pill-active-red text-white"
+                        : "bg-slate-900 text-slate-300"
+                    }`}
+                  >
+                    Admin
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setMobilePanelOpen((v) => !v)}
+              className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-sky-500/20 text-xs font-bold text-slate-100 cursor-pointer"
+            >
+              <span className="truncate">
+                {mode === "medical" &&
+                  (activeTargetLabel
+                    ? `Route to ${activeTargetLabel}`
+                    : `All ${allSearchablePoints.length} Named Site Points`)}
+                {mode === "safety" &&
+                  (isPickingAlternate
+                    ? "Marking Safety Alternate Route..."
+                    : "Site Safety Controls, Alarms & Closures")}
+                {mode === "admin" && "Admin Map Editor & Layout Tools"}
+              </span>
+              {mobilePanelOpen ? (
+                <ChevronDown className="w-4 h-4 text-sky-300" />
+              ) : (
+                <ChevronUp className="w-4 h-4 text-sky-300" />
+              )}
+            </button>
+          )}
 
           <div className="p-3.5 sm:p-4 overflow-y-auto flex-1 space-y-4">
             {/* ===============================================================
@@ -3836,8 +3990,8 @@ export default function NairayahRoutesTrackerPage() {
         </aside>
 
         {/* INTERACTIVE ZOOM/PAN SITE MAP */}
-        <main className="flex-1 min-h-0 relative p-1.5 sm:p-2.5">
-          <div className="w-full h-full rounded-2xl overflow-hidden cmd-map-frame relative">
+        <main className={`flex-1 min-h-0 relative ${isImmersiveMap ? "p-0" : "p-1 sm:p-2.5"}`}>
+          <div className={`w-full h-full overflow-hidden cmd-map-frame relative ${isImmersiveMap ? "rounded-none border-0" : "rounded-2xl"}`}>
           {activeLayout ? (
             <SiteMap
               layout={activeLayout}
@@ -3910,6 +4064,10 @@ export default function NairayahRoutesTrackerPage() {
               onNodeClickAdmin={handleNodeClickAdmin}
               onEdgeClickAdmin={handleEdgeClickAdmin}
               onMoveNode={handleMoveNode}
+              isImmersiveMap={isImmersiveMap}
+              isMapFullscreen={isMapFullscreen}
+              onToggleFullscreen={handleToggleFullscreen}
+              onOpenMobileMenu={() => setMobilePanelOpen(true)}
             />
           ) : (
             <div className="h-full flex flex-col items-center justify-center p-6 text-center space-y-3">
@@ -3943,7 +4101,7 @@ export default function NairayahRoutesTrackerPage() {
 
           {/* FLOATING CARD 0: CONFIRM TRIGGER EMERGENCY ALARM */}
           {pendingEmergencyDraft && (
-            <div className="absolute bottom-4 right-4 left-4 sm:left-auto sm:w-[375px] z-40 rounded-2xl bg-rose-950/95 border-2 border-rose-400 p-4 shadow-2xl backdrop-blur space-y-3">
+            <div className="absolute bottom-2 right-2 left-2 sm:bottom-4 sm:right-4 sm:left-auto sm:w-[360px] max-h-[calc(100dvh-16px)] overflow-y-auto z-40 rounded-2xl bg-rose-950/95 border-2 border-rose-400 p-3 sm:p-4 shadow-2xl backdrop-blur space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Siren className="w-5 h-5 text-rose-300 animate-pulse" />
@@ -4035,7 +4193,7 @@ export default function NairayahRoutesTrackerPage() {
 
           {/* FLOATING CARD 1: CONFIRM DROPPED ROADBLOCK POINT */}
           {pendingBlockDraft && (
-            <div className="absolute bottom-4 right-4 left-4 sm:left-auto sm:w-[360px] z-40 rounded-2xl bg-slate-900/95 border border-red-500/60 p-4 shadow-2xl backdrop-blur space-y-3">
+            <div className="absolute bottom-2 right-2 left-2 sm:bottom-4 sm:right-4 sm:left-auto sm:w-[350px] max-h-[calc(100dvh-16px)] overflow-y-auto z-40 rounded-2xl bg-slate-900/95 border border-red-500/60 p-3 sm:p-4 shadow-2xl backdrop-blur space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Ban className="w-4 h-4 text-red-400" />
@@ -4155,7 +4313,7 @@ export default function NairayahRoutesTrackerPage() {
 
           {/* FLOATING CARD 2: DRAW ALTERNATIVE ROUTE BUILDER */}
           {isDrawingAltRoute && (
-            <div className="absolute bottom-4 right-4 left-4 sm:left-auto sm:w-[370px] z-40 rounded-2xl bg-slate-900/95 border border-emerald-500/60 p-4 shadow-2xl backdrop-blur space-y-3">
+            <div className="absolute bottom-2 right-2 left-2 sm:bottom-4 sm:right-4 sm:left-auto sm:w-[355px] max-h-[calc(100dvh-16px)] overflow-y-auto z-40 rounded-2xl bg-slate-900/95 border border-emerald-500/60 p-3 sm:p-4 shadow-2xl backdrop-blur space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Route className="w-4 h-4 text-emerald-400" />

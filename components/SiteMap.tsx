@@ -7,13 +7,16 @@ import {
   Ban,
   CheckCircle2,
   Crosshair,
+  Expand,
   Eye,
   EyeOff,
   MapPin,
-  Maximize2,
+  Minimize2,
   Minus,
   Navigation,
+  PanelLeftOpen,
   Plus,
+  RotateCcw,
   Route,
   Siren,
   Trash2,
@@ -93,6 +96,10 @@ interface SiteMapProps {
   onNodeClickAdmin: (node: MapNode) => void;
   onEdgeClickAdmin: (edge: RoadEdge) => void;
   onMoveNode: (nodeId: string, xPercent: number, yPercent: number) => void;
+  isImmersiveMap?: boolean;
+  isMapFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
+  onOpenMobileMenu?: () => void;
 }
 
 export default function SiteMap({
@@ -143,6 +150,10 @@ export default function SiteMap({
   onNodeClickAdmin,
   onEdgeClickAdmin,
   onMoveNode,
+  isImmersiveMap = false,
+  isMapFullscreen = false,
+  onToggleFullscreen,
+  onOpenMobileMenu,
 }: SiteMapProps) {
   const [vbHeight, setVbHeight] = useState<number>(566);
   const [showAllLabels, setShowAllLabels] = useState<boolean>(false);
@@ -487,8 +498,23 @@ export default function SiteMap({
       >
         {({ zoomIn, zoomOut, resetTransform }) => (
           <>
-            {/* UNIVERSAL QUICK-ACTION TOOLBAR (COMMAND CENTER PILLS) */}
-            <div className="absolute top-3 left-3 right-16 sm:right-auto z-20 flex flex-wrap items-center gap-2 pointer-events-none">
+            {/* UNIVERSAL QUICK-ACTION TOOLBAR (COMMAND CENTER PILLS — LANDSCAPE & FULLSCREEN READY) */}
+            <div className="absolute top-2 left-2 right-14 sm:top-3 sm:left-3 sm:right-16 z-20 flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-none">
+              {isImmersiveMap && onOpenMobileMenu && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearPopovers();
+                    onOpenMobileMenu();
+                  }}
+                  className="pointer-events-auto flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-[11px] sm:text-xs font-extrabold backdrop-blur-md border bg-[#07132c]/95 hover:bg-[#0d2149] border-sky-400/60 text-sky-100 hover:text-white shadow-lg transition cursor-pointer"
+                  title="Open routes, modes & controls"
+                >
+                  <PanelLeftOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-sky-300" />
+                  <span>Menu</span>
+                </button>
+              )}
+
               {canTriggerEmergency && (
                 <button
                   type="button"
@@ -496,13 +522,13 @@ export default function SiteMap({
                     clearPopovers();
                     onToggleTriggerEmergency();
                   }}
-                  className={`pointer-events-auto flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
+                  className={`pointer-events-auto flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
                     isTriggeringEmergency
                       ? "bg-rose-600 border-white text-white ring-2 ring-rose-400 animate-pulse shadow-[0_0_24px_rgba(244,63,94,0.75)]"
                       : "bg-gradient-to-r from-red-700/95 via-red-600/95 to-rose-700/95 hover:from-red-600 hover:to-rose-600 border-red-400/75 text-white shadow-[0_0_20px_rgba(239,68,68,0.45)]"
                   }`}
                 >
-                  <Siren className="w-4 h-4 shrink-0" />
+                  <Siren className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                   <span>
                     {isTriggeringEmergency
                       ? "Cancel Emergency"
@@ -518,13 +544,13 @@ export default function SiteMap({
                     clearPopovers();
                     onTogglePickAnyDestination();
                   }}
-                  className={`pointer-events-auto flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
+                  className={`pointer-events-auto flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
                     isPickingAnyDestination
                       ? "cmd-pill-active-blue text-white ring-2 ring-sky-300/70"
                       : "bg-gradient-to-r from-blue-600/90 to-sky-600/90 hover:from-blue-500 hover:to-sky-500 border-sky-300/75 text-white shadow-[0_0_18px_rgba(56,189,248,0.38)]"
                   }`}
                 >
-                  <MapPin className="w-4 h-4 shrink-0" />
+                  <MapPin className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                   <span>
                     {isPickingAnyDestination ? "Cancel Pin" : "Go Anywhere"}
                   </span>
@@ -537,15 +563,15 @@ export default function SiteMap({
                   clearPopovers();
                   onToggleDropBlockPin();
                 }}
-                className={`pointer-events-auto flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
+                className={`pointer-events-auto flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
                   isDroppingBlockPin
                     ? "cmd-pill-active-red text-white ring-2 ring-red-400/70"
                     : "bg-[#07132c]/90 hover:bg-red-950/90 border-red-400/45 text-red-100 hover:border-red-400 shadow-lg"
                 }`}
               >
-                <Ban className="w-4 h-4 shrink-0 text-red-400" />
+                <Ban className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-red-400" />
                 <span>
-                  {isDroppingBlockPin ? "Cancel Roadblock" : "Drop Roadblock"}
+                  {isDroppingBlockPin ? "Cancel Closure" : "Road Closure"}
                 </span>
               </button>
 
@@ -555,24 +581,22 @@ export default function SiteMap({
                   clearPopovers();
                   onToggleDrawAltRoute();
                 }}
-                className={`pointer-events-auto flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
+                className={`pointer-events-auto flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
                   isDrawingAltRoute
                     ? "bg-emerald-600 border-emerald-300 text-white ring-2 ring-emerald-400/70 shadow-[0_0_18px_rgba(16,185,129,0.5)]"
                     : "bg-[#07132c]/90 hover:bg-emerald-950/90 border-emerald-400/55 text-emerald-200 hover:text-white shadow-[0_0_14px_rgba(16,185,129,0.2)]"
                 }`}
               >
-                <Route className="w-4 h-4 shrink-0 text-emerald-400" />
+                <Route className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-emerald-400" />
                 <span>
-                  {isDrawingAltRoute
-                    ? "Cancel Alt Route"
-                    : "Add Alternative Route"}
+                  {isDrawingAltRoute ? "Cancel Alt" : "Alt Route"}
                 </span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowAllLabels((v) => !v)}
-                className={`pointer-events-auto flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold backdrop-blur-md border transition cursor-pointer ${
+                className={`pointer-events-auto flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold backdrop-blur-md border transition cursor-pointer ${
                   showAllLabels
                     ? "cmd-pill-active-blue text-white"
                     : "bg-[#07132c]/90 hover:bg-[#0d1f44] border-sky-400/35 text-slate-200 hover:text-white shadow-lg"
@@ -636,12 +660,31 @@ export default function SiteMap({
               </div>
             )}
 
-            {/* Floating Zoom / Reset Controls */}
-            <div className="absolute top-3 right-3 z-20 flex flex-col gap-1.5">
+            {/* Floating Fullscreen / Zoom / Reset Controls */}
+            <div className="absolute top-2 right-2 sm:top-3 sm:right-3 z-20 flex flex-col gap-1.5">
+              {onToggleFullscreen && (
+                <button
+                  type="button"
+                  onClick={onToggleFullscreen}
+                  className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border flex items-center justify-center shadow-lg backdrop-blur-md cursor-pointer transition ${
+                    isMapFullscreen
+                      ? "bg-sky-600 hover:bg-sky-500 border-sky-300 text-white shadow-[0_0_16px_rgba(56,189,248,0.5)]"
+                      : "bg-[#07132c]/95 hover:bg-[#0d2149] border-sky-400/55 text-sky-200 hover:text-white"
+                  }`}
+                  title={isMapFullscreen ? "Exit full screen" : "Full screen / Landscape map"}
+                  aria-label={isMapFullscreen ? "Exit full screen" : "Full screen / Landscape map"}
+                >
+                  {isMapFullscreen ? (
+                    <Minimize2 className="w-4 h-4" />
+                  ) : (
+                    <Expand className="w-4 h-4" />
+                  )}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => zoomIn()}
-                className="w-10 h-10 rounded-xl bg-[#07132c]/90 hover:bg-[#0d2149] border border-sky-400/35 text-sky-100 hover:text-white flex items-center justify-center shadow-lg backdrop-blur-md cursor-pointer transition"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#07132c]/90 hover:bg-[#0d2149] border border-sky-400/35 text-sky-100 hover:text-white flex items-center justify-center shadow-lg backdrop-blur-md cursor-pointer transition"
                 title="Zoom in"
                 aria-label="Zoom in"
               >
@@ -650,7 +693,7 @@ export default function SiteMap({
               <button
                 type="button"
                 onClick={() => zoomOut()}
-                className="w-10 h-10 rounded-xl bg-[#07132c]/90 hover:bg-[#0d2149] border border-sky-400/35 text-sky-100 hover:text-white flex items-center justify-center shadow-lg backdrop-blur-md cursor-pointer transition"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#07132c]/90 hover:bg-[#0d2149] border border-sky-400/35 text-sky-100 hover:text-white flex items-center justify-center shadow-lg backdrop-blur-md cursor-pointer transition"
                 title="Zoom out"
                 aria-label="Zoom out"
               >
@@ -659,11 +702,11 @@ export default function SiteMap({
               <button
                 type="button"
                 onClick={() => resetTransform()}
-                className="w-10 h-10 rounded-xl bg-[#07132c]/90 hover:bg-[#0d2149] border border-sky-400/35 text-sky-100 hover:text-white flex items-center justify-center shadow-lg backdrop-blur-md cursor-pointer transition"
-                title="Reset view"
-                aria-label="Reset view"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#07132c]/90 hover:bg-[#0d2149] border border-sky-400/35 text-sky-100 hover:text-white flex items-center justify-center shadow-lg backdrop-blur-md cursor-pointer transition"
+                title="Reset zoom"
+                aria-label="Reset zoom"
               >
-                <Maximize2 className="w-4 h-4" />
+                <RotateCcw className="w-4 h-4" />
               </button>
             </div>
 
@@ -705,7 +748,7 @@ export default function SiteMap({
 
             {/* Emergency Alert Detail Popover */}
             {inspectedEmergency && (
-              <div className="absolute top-16 left-3 right-16 sm:right-auto sm:max-w-sm z-30 rounded-2xl bg-rose-950/95 border-2 border-rose-400 p-3.5 shadow-2xl backdrop-blur space-y-2.5">
+              <div className="absolute top-14 left-2 right-14 sm:top-16 sm:left-3 sm:right-auto sm:max-w-sm max-h-[calc(100dvh-70px)] overflow-y-auto z-30 rounded-2xl bg-rose-950/95 border-2 border-rose-400 p-3 shadow-2xl backdrop-blur space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Siren className="w-4 h-4 shrink-0 text-rose-300 animate-pulse" />
@@ -787,7 +830,7 @@ export default function SiteMap({
 
             {/* Closed Road Detail Popover */}
             {inspectedClosedEdge && (
-              <div className="absolute top-16 left-3 right-16 sm:right-auto sm:max-w-sm z-30 rounded-2xl bg-slate-900/95 border border-red-500/50 p-3.5 shadow-2xl backdrop-blur">
+              <div className="absolute top-14 left-2 right-14 sm:top-16 sm:left-3 sm:right-auto sm:max-w-sm max-h-[calc(100dvh-70px)] overflow-y-auto z-30 rounded-2xl bg-slate-900/95 border border-red-500/50 p-3 shadow-2xl backdrop-blur">
                 <div className="flex items-start justify-between gap-2">
                   <div className="space-y-0.5">
                     <span
@@ -849,7 +892,7 @@ export default function SiteMap({
               const isJctClosed = closedJunctionIds.has(inspectedJunction.id);
               const isJctCaution = cautionJunctionIds.has(inspectedJunction.id);
               return (
-                <div className="absolute top-16 left-3 right-16 sm:right-auto sm:w-80 z-30 rounded-2xl bg-slate-900/95 border border-purple-400/70 p-3.5 shadow-2xl backdrop-blur space-y-2.5">
+                <div className="absolute top-14 left-2 right-14 sm:top-16 sm:left-3 sm:right-auto sm:w-80 max-h-[calc(100dvh-70px)] overflow-y-auto z-30 rounded-2xl bg-slate-900/95 border border-purple-400/70 p-3 shadow-2xl backdrop-blur space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 space-y-1">
                       <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-purple-600/30 text-purple-200 border border-purple-400/50">
@@ -941,7 +984,7 @@ export default function SiteMap({
 
             {/* Roadblock Pin Detail Popover */}
             {inspectedPin && (
-              <div className="absolute top-16 left-3 right-16 sm:right-auto sm:max-w-sm z-30 rounded-2xl bg-slate-900/95 border border-red-500/60 p-3.5 shadow-2xl backdrop-blur space-y-2.5">
+              <div className="absolute top-14 left-2 right-14 sm:top-16 sm:left-3 sm:right-auto sm:max-w-sm max-h-[calc(100dvh-70px)] overflow-y-auto z-30 rounded-2xl bg-slate-900/95 border border-red-500/60 p-3 shadow-2xl backdrop-blur space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Ban
@@ -1000,7 +1043,7 @@ export default function SiteMap({
 
             {/* Custom Alternative Route Detail Popover */}
             {inspectedAltRoute && (
-              <div className="absolute top-16 left-3 right-16 sm:right-auto sm:max-w-sm z-30 rounded-2xl bg-slate-900/95 border border-emerald-500/60 p-3.5 shadow-2xl backdrop-blur space-y-2.5">
+              <div className="absolute top-14 left-2 right-14 sm:top-16 sm:left-3 sm:right-auto sm:max-w-sm max-h-[calc(100dvh-70px)] overflow-y-auto z-30 rounded-2xl bg-slate-900/95 border border-emerald-500/60 p-3 shadow-2xl backdrop-blur space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Route className="w-4 h-4 shrink-0 text-emerald-400" />
@@ -1084,7 +1127,11 @@ export default function SiteMap({
                       );
                     }
                   }}
-                  className="block max-w-full max-h-[calc(100vh-140px)] w-auto h-auto rounded-lg shadow-2xl border border-slate-800"
+                  className={`block max-w-full w-auto h-auto rounded-lg shadow-2xl border border-slate-800 ${
+                    isImmersiveMap
+                      ? "max-h-[100dvh]"
+                      : "max-h-[calc(100dvh-110px)]"
+                  }`}
                 />
 
                 <svg
