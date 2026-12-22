@@ -1,0 +1,526 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  Activity,
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  Download,
+  Lock,
+  LogIn,
+  Mail,
+  ShieldAlert,
+  Sparkles,
+  Stethoscope,
+  UserCog,
+  UserPlus,
+} from "lucide-react";
+import {
+  getSupabaseBrowserClient,
+  isSupabaseConfigured,
+} from "@/lib/supabase/client";
+import type { Profile, UserRole } from "@/types/database";
+
+export interface LocalStaffRegistrationInput {
+  fullName: string;
+  email: string;
+  password: string;
+  requestedRole: "medical" | "safety";
+  department: string;
+}
+
+interface AuthScreenProps {
+  onEnterDemo: (role: UserRole) => void;
+  onLocalRegisterStaff: (
+    input: LocalStaffRegistrationInput
+  ) => { ok: true; profile: Profile } | { ok: false; error: string };
+  onLocalSignInStaff: (
+    email: string,
+    password: string
+  ) => { ok: true; profile: Profile } | { ok: false; error: string };
+  pendingCount: number;
+  onTriggerInstall: () => void;
+  isInstalled: boolean;
+}
+
+export default function AuthScreen({
+  onEnterDemo,
+  onLocalRegisterStaff,
+  onLocalSignInStaff,
+  pendingCount,
+  onTriggerInstall,
+  isInstalled,
+}: AuthScreenProps) {
+  const supabaseReady = isSupabaseConfigured();
+  const [authView, setAuthView] = useState<"signin" | "signup">("signin");
+  const [signInMethod, setSignInMethod] = useState<"password" | "magic">(
+    "password"
+  );
+
+  // Form fields
+  const [fullName, setFullName] = useState("");
+  const [requestedRole, setRequestedRole] = useState<"medical" | "safety">(
+    "medical"
+  );
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  const handleGoogleSignIn = async () => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      setFeedback({
+        type: "error",
+        text: "Google Sign-In requires Supabase keys in .env.local. Use Create Staff Account or Demo Mode below to test locally.",
+      });
+      return;
+    }
+    setLoading(true);
+    setFeedback(null);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH || ""}/auth/callback/`,
+      },
+    });
+    if (error) {
+      setFeedback({ type: "error", text: error.message });
+      setLoading(false);
+    }
+  };
+
+  const handleFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) return;
+
+    const department =
+      requestedRole === "safety"
+        ? "HSE / Site Safety Team"
+        : "Medical / Ambulance Team";
+
+    // Local / Demo Mode Self-Signup & Sign-In
+    if (!supabaseReady) {
+      if (authView === "signup") {
+        if (!fullName.trim()) {
+          setFeedback({ type: "error", text: "Please enter your full name." });
+          return;
+        }
+        if (password.length < 6) {
+          setFeedback({
+            type: "error",
+            text: "Password must be at least 6 characters.",
+          });
+          return;
+        }
+        const res = onLocalRegisterStaff({
+          fullName: fullName.trim(),
+          email: cleanEmail,
+          password,
+          requestedRole,
+          department,
+        });
+        if (!res.ok) {
+          setFeedback({ type: "error", text: res.error });
+        }
+        return;
+      } else {
+        const res = onLocalSignInStaff(cleanEmail, password);
+        if (!res.ok) {
+          setFeedback({ type: "error", text: res.error });
+        }
+        return;
+      }
+    }
+
+    // Live Supabase Auth
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+
+    setLoading(true);
+    try {
+      if (authView === "signup") {
+        if (!fullName.trim()) {
+          throw new Error("Please enter your full name.");
+        }
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: {
+            emailRedirectTo: `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH || ""}/auth/callback/`,
+            data: {
+              full_name: fullName.trim(),
+              department,
+              requested_role: requestedRole,
+            },
+          },
+        });
+        if (error) throw error;
+
+        if (!data.session) {
+          setFeedback({
+            type: "success",
+            text: "Staff account created! Check your email to confirm, then wait for the Project Admin to approve your access.",
+          });
+        }
+      } else if (signInMethod === "magic") {
+        const { error } = await supabase.auth.signInWithOtp({
+          email: cleanEmail,
+          options: {
+            emailRedirectTo: `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH || ""}/auth/callback/`,
+          },
+        });
+        if (error) throw error;
+        setFeedback({
+          type: "success",
+          text: "Check your email inbox for your one-tap sign-in link.",
+        });
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
+        if (error) throw error;
+      }
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Authentication failed.",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-center items-center px-4 py-8 relative overflow-hidden">
+      {/* Subtle radial glow */}
+      <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[620px] h-[620px] rounded-full bg-red-600/10 blur-3xl" />
+
+      <div className="w-full max-w-md relative z-10 space-y-5">
+        {/* Brand Header */}
+        <div className="text-center space-y-2.5">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-red-600 shadow-lg shadow-red-600/30 border border-red-400/30">
+            <Activity className="w-8 h-8 text-white" strokeWidth={2.5} />
+          </div>
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              Nairyah Emergency Route Tracker
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-400 mt-1">
+              Site Emergency Medical Routing &amp; Live Road Closures
+            </p>
+          </div>
+          {!isInstalled && (
+            <button
+              type="button"
+              onClick={onTriggerInstall}
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-900 border border-slate-700 hover:border-red-500/60 text-slate-200 transition cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-red-400" />
+              Add Shortcut to Home Screen
+            </button>
+          )}
+        </div>
+
+        {/* Main Auth Card */}
+        <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4">
+          {/* Top Switcher: Sign In vs Create Staff Account */}
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthView("signin");
+                setFeedback(null);
+              }}
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+                authView === "signin"
+                  ? "bg-red-600 text-white shadow"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              Staff Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthView("signup");
+                setFeedback(null);
+              }}
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+                authView === "signup"
+                  ? "bg-red-600 text-white shadow"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              Create Staff Account
+            </button>
+          </div>
+
+          {authView === "signup" && (
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/35 p-3 text-xs text-amber-200 flex items-start gap-2.5">
+              <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold text-amber-100">
+                  Admin Approval Required
+                </p>
+                <p className="text-amber-200/85 mt-0.5 leading-relaxed">
+                  Create your staff account below. Once the Project Admin
+                  approves your account, you will automatically receive access
+                  to the site map and live alerts.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Google / Gmail OAuth (Live Supabase) */}
+          {supabaseReady && (
+            <>
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={loading}
+                className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 disabled:opacity-50 text-slate-900 font-semibold text-sm shadow transition cursor-pointer disabled:cursor-not-allowed"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                  />
+                </svg>
+                Continue with Google (Gmail)
+              </button>
+
+              <div className="relative flex items-center">
+                <div className="flex-grow border-t border-slate-800" />
+                <span className="px-3 text-[11px] uppercase tracking-wider text-slate-500">
+                  or with email
+                </span>
+                <div className="flex-grow border-t border-slate-800" />
+              </div>
+            </>
+          )}
+
+          {/* Email Form */}
+          <form onSubmit={handleFormSubmit} className="space-y-3">
+            {authView === "signin" && supabaseReady && (
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-medium">
+                <button
+                  type="button"
+                  onClick={() => setSignInMethod("password")}
+                  className={`py-1.5 rounded-md transition cursor-pointer ${
+                    signInMethod === "password"
+                      ? "bg-slate-800 text-white"
+                      : "text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  Email &amp; Password
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSignInMethod("magic")}
+                  className={`py-1.5 rounded-md transition cursor-pointer ${
+                    signInMethod === "magic"
+                      ? "bg-slate-800 text-white"
+                      : "text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  Magic Link
+                </button>
+              </div>
+            )}
+
+            <div className="space-y-2.5">
+              {authView === "signup" && (
+                <>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Full Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="e.g., Ahmed Al-Qahtani"
+                      className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-red-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Your Team / Department
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setRequestedRole("medical")}
+                        className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                          requestedRole === "medical"
+                            ? "bg-sky-600/25 border-sky-400 text-sky-100"
+                            : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white"
+                        }`}
+                      >
+                        <Stethoscope className="w-3.5 h-3.5" />
+                        Medical Team
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRequestedRole("safety")}
+                        className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                          requestedRole === "safety"
+                            ? "bg-amber-500/25 border-amber-400 text-amber-100"
+                            : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white"
+                        }`}
+                      >
+                        <ShieldAlert className="w-3.5 h-3.5" />
+                        Site Safety (HSE)
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                  Work Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@company.com or gmail.com"
+                  className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-red-500"
+                />
+              </div>
+
+              {(authView === "signup" || signInMethod === "password") && (
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                    Password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Min 6 characters"
+                    className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-red-500"
+                  />
+                </div>
+              )}
+            </div>
+
+            {feedback && (
+              <div
+                className={`rounded-xl p-3 text-xs flex items-start gap-2 ${
+                  feedback.type === "success"
+                    ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-200"
+                    : "bg-red-500/10 border border-red-500/30 text-red-200"
+                }`}
+              >
+                {feedback.type === "success" ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                )}
+                <span>{feedback.text}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-bold text-sm transition cursor-pointer disabled:cursor-not-allowed shadow-lg shadow-red-600/20"
+            >
+              {authView === "signup" ? (
+                <>
+                  <UserPlus className="w-4 h-4" />
+                  Submit Account for Admin Approval
+                </>
+              ) : signInMethod === "magic" && supabaseReady ? (
+                <>
+                  <Mail className="w-4 h-4" />
+                  Send Magic Sign-In Link
+                </>
+              ) : (
+                <>
+                  <Lock className="w-4 h-4" />
+                  Sign In
+                </>
+              )}
+            </button>
+          </form>
+        </div>
+
+        {/* Instant Demo / Local Preview Card */}
+        <div className="bg-slate-900/75 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5" />
+              Quick Demo / Admin Preview
+            </span>
+            {pendingCount > 0 && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-200">
+                {pendingCount} Pending Approval
+              </span>
+            )}
+          </div>
+          <p className="text-[11px] text-slate-400 leading-relaxed">
+            {supabaseReady
+              ? "Or preview the Nairayah-1 layout offline without signing in:"
+              : "Test self-registration above, then open Doctor (Admin) below to approve the pending staff account:"}
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => onEnterDemo("admin")}
+              className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-red-600/15 hover:bg-red-600/25 border border-red-500/40 text-red-200 text-xs font-semibold transition cursor-pointer"
+            >
+              <UserCog className="w-4 h-4 text-red-400" />
+              Doctor (Admin)
+            </button>
+            <button
+              type="button"
+              onClick={() => onEnterDemo("safety")}
+              className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 text-xs font-semibold transition cursor-pointer"
+            >
+              <ShieldAlert className="w-4 h-4 text-amber-400" />
+              Site Safety
+            </button>
+            <button
+              type="button"
+              onClick={() => onEnterDemo("medical")}
+              className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-200 text-xs font-semibold transition cursor-pointer"
+            >
+              <Stethoscope className="w-4 h-4 text-sky-400" />
+              Medical Team
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

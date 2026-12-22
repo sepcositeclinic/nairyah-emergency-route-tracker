@@ -1,0 +1,23 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# Next.js build & static export
+/.next/
+/out/
+/build
+
+# Local env files
+.env*.local
+.env
+
+# Logs & OS artifacts
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
+next-env.d.ts
+/Microsoft/

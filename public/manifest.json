@@ -1,0 +1,26 @@
+{
+  "name": "Nairyah Emergency Route Tracker",
+  "short_name": "Nairyah ERT",
+  "description": "Live emergency medical routing, road closure tracking, and Safety-recommended alternate routes for the Nairyah project site.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#dc2626",
+  "categories": ["medical", "navigation", "productivity"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

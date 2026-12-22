@@ -1,0 +1,2408 @@
+"use client";
+
+import React, { useCallback, useMemo, useRef, useState } from "react";
+import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
+import {
+  AlertTriangle,
+  Ban,
+  CheckCircle2,
+  Crosshair,
+  Eye,
+  EyeOff,
+  MapPin,
+  Maximize2,
+  Minus,
+  Navigation,
+  Plus,
+  Route,
+  Siren,
+  Trash2,
+  X,
+} from "lucide-react";
+import { getFullLocationName } from "@/lib/locationNames";
+import { formatSiteMetrics, polylineDistance } from "@/lib/routing";
+import type {
+  AnyPointRoute,
+  AppMode,
+  EditorTool,
+  EmergencyAlert,
+  MapNode,
+  RecommendedRoute,
+  ResolvedSafetyRoute,
+  RoadBlockPin,
+  RoadEdge,
+  RoadStatus,
+  RoutePoint,
+  SiteLayout,
+} from "@/types/database";
+
+interface SiteMapProps {
+  layout: SiteLayout;
+  nodes: MapNode[];
+  edges: RoadEdge[];
+  blockPins: RoadBlockPin[];
+  customAltRoutes: RecommendedRoute[];
+  emergencyAlerts: EmergencyAlert[];
+  activeEmergencyId: string | null;
+  canTriggerEmergency: boolean;
+  mode: AppMode;
+  selectedZoneId: string | null;
+  customTargetPoint: { x: number; y: number; label: string } | null;
+  anyPointRoute: AnyPointRoute | null;
+  safetyRoute: ResolvedSafetyRoute | null;
+  activeRouteDisplay: "safety" | "auto";
+  selectedEdgeId: string | null;
+  isPickingAlternate: boolean;
+  draftAlternateEdgeIds: string[];
+  isPickingAnyDestination: boolean;
+  isTriggeringEmergency: boolean;
+  pendingEmergencyPoint: {
+    x: number;
+    y: number;
+    locationName: string;
+  } | null;
+  isDroppingBlockPin: boolean;
+  pendingBlockPoint: {
+    x: number;
+    y: number;
+    roadName: string;
+    snapped: boolean;
+  } | null;
+  isDrawingAltRoute: boolean;
+  draftAltWaypoints: RoutePoint[];
+  editorTool: EditorTool;
+  connectFromNodeId: string | null;
+  onSelectZone: (nodeId: string) => void;
+  onSelectEdge: (edge: RoadEdge) => void;
+  onToggleDraftAlternateEdge: (edge: RoadEdge) => void;
+  onTogglePickAnyDestination: () => void;
+  onMapPickDestination: (xPercent: number, yPercent: number) => void;
+  onToggleTriggerEmergency: () => void;
+  onMapTriggerEmergency: (xPercent: number, yPercent: number) => void;
+  onFocusEmergency: (alert: EmergencyAlert) => void;
+  onAcknowledgeEmergency: (alertId: string) => void;
+  onResolveEmergency: (alertId: string) => void;
+  onToggleDropBlockPin: () => void;
+  onMapDropBlockPin: (xPercent: number, yPercent: number) => void;
+  onDeleteBlockPin: (pinId: string) => void;
+  onToggleDrawAltRoute: () => void;
+  onMapAddAltWaypoint: (xPercent: number, yPercent: number) => void;
+  onDeleteAltRoute: (routeId: string) => void;
+  onSetJunctionStatus: (node: MapNode, status: RoadStatus, reason: string) => void;
+  onMapAddNode: (xPercent: number, yPercent: number) => void;
+  onNodeClickAdmin: (node: MapNode) => void;
+  onEdgeClickAdmin: (edge: RoadEdge) => void;
+  onMoveNode: (nodeId: string, xPercent: number, yPercent: number) => void;
+}
+
+export default function SiteMap({
+  layout,
+  nodes,
+  edges,
+  blockPins,
+  customAltRoutes,
+  emergencyAlerts,
+  activeEmergencyId,
+  canTriggerEmergency,
+  mode,
+  selectedZoneId,
+  customTargetPoint,
+  anyPointRoute,
+  safetyRoute,
+  activeRouteDisplay,
+  selectedEdgeId,
+  isPickingAlternate,
+  draftAlternateEdgeIds,
+  isPickingAnyDestination,
+  isTriggeringEmergency,
+  pendingEmergencyPoint,
+  isDroppingBlockPin,
+  pendingBlockPoint,
+  isDrawingAltRoute,
+  draftAltWaypoints,
+  editorTool,
+  connectFromNodeId,
+  onSelectZone,
+  onSelectEdge,
+  onToggleDraftAlternateEdge,
+  onTogglePickAnyDestination,
+  onMapPickDestination,
+  onToggleTriggerEmergency,
+  onMapTriggerEmergency,
+  onFocusEmergency,
+  onAcknowledgeEmergency,
+  onResolveEmergency,
+  onToggleDropBlockPin,
+  onMapDropBlockPin,
+  onDeleteBlockPin,
+  onToggleDrawAltRoute,
+  onMapAddAltWaypoint,
+  onDeleteAltRoute,
+  onSetJunctionStatus,
+  onMapAddNode,
+  onNodeClickAdmin,
+  onEdgeClickAdmin,
+  onMoveNode,
+}: SiteMapProps) {
+  const [vbHeight, setVbHeight] = useState<number>(566);
+  const [showAllLabels, setShowAllLabels] = useState<boolean>(false);
+  const [clickedNodeId, setClickedNodeId] = useState<string | null>(null);
+  const [hoveredNode, setHoveredNode] = useState<MapNode | null>(null);
+  const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
+  const [inspectedClosedEdge, setInspectedClosedEdge] =
+    useState<RoadEdge | null>(null);
+  const [inspectedPin, setInspectedPin] = useState<RoadBlockPin | null>(null);
+  const [inspectedAltRoute, setInspectedAltRoute] =
+    useState<RecommendedRoute | null>(null);
+  const [inspectedEmergency, setInspectedEmergency] =
+    useState<EmergencyAlert | null>(null);
+  const [inspectedJunction, setInspectedJunction] = useState<MapNode | null>(
+    null
+  );
+  const [junctionReason, setJunctionReason] = useState<string>(
+    "Junction blocked — crane / excavation work"
+  );
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
+  const VB_WIDTH = 1000;
+
+  const nodeMap = useMemo(
+    () => new Map<string, MapNode>(nodes.map((n) => [n.id, n])),
+    [nodes]
+  );
+
+  const pinClosedEdgeIds = useMemo(
+    () =>
+      new Set(
+        blockPins
+          .filter((p) => p.severity === "closed" && p.nearest_edge_id)
+          .map((p) => p.nearest_edge_id as string)
+      ),
+    [blockPins]
+  );
+
+  const pinCautionEdgeIds = useMemo(
+    () =>
+      new Set(
+        blockPins
+          .filter((p) => p.severity === "caution" && p.nearest_edge_id)
+          .map((p) => p.nearest_edge_id as string)
+      ),
+    [blockPins]
+  );
+
+  const { nodeDegreeMap, closedJunctionIds, cautionJunctionIds } = useMemo(() => {
+    const degreeMap = new Map<string, number>();
+    for (const edge of edges) {
+      degreeMap.set(edge.from_node_id, (degreeMap.get(edge.from_node_id) ?? 0) + 1);
+      degreeMap.set(edge.to_node_id, (degreeMap.get(edge.to_node_id) ?? 0) + 1);
+    }
+    const closedSet = new Set<string>();
+    const cautionSet = new Set<string>();
+    for (const node of nodes) {
+      if (node.node_type !== "intersection") continue;
+      const connected = edges.filter(
+        (e) => e.from_node_id === node.id || e.to_node_id === node.id
+      );
+      // Only true T-junctions and 4-way intersections (3+ roads) count as Junction Closures;
+      // mid-road 2-edge split points are plain road segments.
+      if (connected.length < 3) continue;
+      const allClosed = connected.every(
+        (e) => e.status === "closed" || pinClosedEdgeIds.has(e.id)
+      );
+      if (allClosed) {
+        closedSet.add(node.id);
+      } else if (
+        connected.every(
+          (e) =>
+            e.status === "caution" ||
+            e.status === "closed" ||
+            pinCautionEdgeIds.has(e.id) ||
+            pinClosedEdgeIds.has(e.id)
+        )
+      ) {
+        cautionSet.add(node.id);
+      }
+    }
+    return {
+      nodeDegreeMap: degreeMap,
+      closedJunctionIds: closedSet,
+      cautionJunctionIds: cautionSet,
+    };
+  }, [nodes, edges, pinClosedEdgeIds, pinCautionEdgeIds]);
+
+  const safetyEdgeSet = useMemo(
+    () =>
+      new Set(
+        safetyRoute && !safetyRoute.hasBlockedEdge ? safetyRoute.edgeIds : []
+      ),
+    [safetyRoute]
+  );
+
+  const draftAltSet = useMemo(
+    () => new Set(draftAlternateEdgeIds),
+    [draftAlternateEdgeIds]
+  );
+
+  const activeAlerts = useMemo(
+    () => emergencyAlerts.filter((a) => a.status !== "resolved"),
+    [emergencyAlerts]
+  );
+
+  const toX = useCallback((xPct: number) => (xPct / 100) * VB_WIDTH, []);
+  const toY = useCallback(
+    (yPct: number) => (yPct / 100) * vbHeight,
+    [vbHeight]
+  );
+
+  const clientToPercent = useCallback((clientX: number, clientY: number) => {
+    const svg = svgRef.current;
+    if (!svg) return null;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+    const x = Math.min(
+      99,
+      Math.max(1, ((clientX - rect.left) / rect.width) * 100)
+    );
+    const y = Math.min(
+      99,
+      Math.max(1, ((clientY - rect.top) / rect.height) * 100)
+    );
+    return {
+      x: Math.round(x * 100) / 100,
+      y: Math.round(y * 100) / 100,
+    };
+  }, []);
+
+  const clearPopovers = () => {
+    setInspectedClosedEdge(null);
+    setInspectedPin(null);
+    setInspectedAltRoute(null);
+    setInspectedEmergency(null);
+    setInspectedJunction(null);
+  };
+
+  const handleSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (isTriggeringEmergency) {
+      const pt = clientToPercent(e.clientX, e.clientY);
+      if (pt) onMapTriggerEmergency(pt.x, pt.y);
+      return;
+    }
+    if (isDroppingBlockPin) {
+      const pt = clientToPercent(e.clientX, e.clientY);
+      if (pt) onMapDropBlockPin(pt.x, pt.y);
+      return;
+    }
+    if (isDrawingAltRoute) {
+      const pt = clientToPercent(e.clientX, e.clientY);
+      if (pt) onMapAddAltWaypoint(pt.x, pt.y);
+      return;
+    }
+    if (isPickingAnyDestination) {
+      const pt = clientToPercent(e.clientX, e.clientY);
+      if (pt) onMapPickDestination(pt.x, pt.y);
+      return;
+    }
+    if (
+      mode === "admin" &&
+      (editorTool === "add_intersection" ||
+        editorTool === "add_zone" ||
+        editorTool === "add_clinic")
+    ) {
+      const pt = clientToPercent(e.clientX, e.clientY);
+      if (pt) onMapAddNode(pt.x, pt.y);
+      return;
+    }
+    setClickedNodeId(null);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!draggingNodeId || mode !== "admin" || editorTool !== "select") return;
+    e.stopPropagation();
+    const pt = clientToPercent(e.clientX, e.clientY);
+    if (pt) onMoveNode(draggingNodeId, pt.x, pt.y);
+  };
+
+  const handlePointerUp = () => {
+    if (draggingNodeId) setDraggingNodeId(null);
+  };
+
+  const handleEdgeInteraction = (edge: RoadEdge, e: React.MouseEvent) => {
+    if (isTriggeringEmergency) {
+      e.stopPropagation();
+      const pt = clientToPercent(e.clientX, e.clientY);
+      if (pt) onMapTriggerEmergency(pt.x, pt.y);
+      return;
+    }
+    if (isDroppingBlockPin) {
+      e.stopPropagation();
+      const pt = clientToPercent(e.clientX, e.clientY);
+      if (pt) onMapDropBlockPin(pt.x, pt.y);
+      return;
+    }
+    if (isDrawingAltRoute) {
+      e.stopPropagation();
+      const pt = clientToPercent(e.clientX, e.clientY);
+      if (pt) onMapAddAltWaypoint(pt.x, pt.y);
+      return;
+    }
+    if (isPickingAnyDestination) {
+      e.stopPropagation();
+      const pt = clientToPercent(e.clientX, e.clientY);
+      if (pt) onMapPickDestination(pt.x, pt.y);
+      return;
+    }
+
+    e.stopPropagation();
+    if (mode === "admin") {
+      onEdgeClickAdmin(edge);
+      return;
+    }
+    if (mode === "safety") {
+      if (isPickingAlternate) {
+        if (edge.status !== "closed" && !pinClosedEdgeIds.has(edge.id)) {
+          onToggleDraftAlternateEdge(edge);
+        }
+      } else {
+        onSelectEdge(edge);
+      }
+      return;
+    }
+    if (edge.status === "closed" || edge.status === "caution") {
+      clearPopovers();
+      setInspectedClosedEdge(edge);
+    }
+  };
+
+  const handleNodeInteraction = (node: MapNode, e: React.MouseEvent) => {
+    if (isTriggeringEmergency) {
+      e.stopPropagation();
+      onMapTriggerEmergency(node.x_percent, node.y_percent);
+      return;
+    }
+    if (isDroppingBlockPin) {
+      e.stopPropagation();
+      onMapDropBlockPin(node.x_percent, node.y_percent);
+      return;
+    }
+    if (isDrawingAltRoute) {
+      e.stopPropagation();
+      onMapAddAltWaypoint(node.x_percent, node.y_percent);
+      return;
+    }
+    if (isPickingAnyDestination) {
+      e.stopPropagation();
+      if (node.node_type === "zone") {
+        onSelectZone(node.id);
+      } else {
+        onMapPickDestination(node.x_percent, node.y_percent);
+      }
+      return;
+    }
+
+    e.stopPropagation();
+    setClickedNodeId(node.id);
+    if (mode === "admin") {
+      onNodeClickAdmin(node);
+      return;
+    }
+    if (
+      mode === "safety" &&
+      node.node_type === "intersection" &&
+      (nodeDegreeMap.get(node.id) ?? 0) >= 3
+    ) {
+      clearPopovers();
+      setInspectedJunction(node);
+      return;
+    }
+    if (
+      mode === "medical" &&
+      node.node_type === "intersection" &&
+      closedJunctionIds.has(node.id)
+    ) {
+      clearPopovers();
+      setInspectedJunction(node);
+      return;
+    }
+    if (node.node_type === "zone" || node.node_type === "intersection") {
+      onSelectZone(node.id);
+    }
+  };
+
+  const hasSafetyVisual =
+    safetyEdgeSet.size > 0 || (safetyRoute?.waypoints?.length ?? 0) >= 2;
+
+  const showSafetyPrimary =
+    mode === "medical" &&
+    !customTargetPoint &&
+    !activeEmergencyId &&
+    safetyEdgeSet.size > 0 &&
+    (activeRouteDisplay === "safety" || !anyPointRoute?.found);
+
+  const showAutoPrimary =
+    mode === "medical" &&
+    Boolean(anyPointRoute?.found) &&
+    (Boolean(customTargetPoint) ||
+      Boolean(activeEmergencyId) ||
+      activeRouteDisplay === "auto" ||
+      !hasSafetyVisual);
+
+  const hasOffRoadLeg = Boolean(
+    mode === "medical" &&
+      anyPointRoute?.found &&
+      anyPointRoute.offRoadDistance > 0.5
+  );
+
+  const isCrosshairMode =
+    isTriggeringEmergency ||
+    isDroppingBlockPin ||
+    isDrawingAltRoute ||
+    isPickingAnyDestination ||
+    (mode === "admin" &&
+      (editorTool === "add_intersection" ||
+        editorTool === "add_zone" ||
+        editorTool === "add_clinic"));
+
+  return (
+    <div className="relative w-full h-full bg-slate-950 overflow-hidden select-none touch-none">
+      <TransformWrapper
+        initialScale={1}
+        minScale={0.75}
+        maxScale={5}
+        centerOnInit
+        wheel={{ step: 0.14 }}
+        pinch={{ step: 5 }}
+        doubleClick={{
+          disabled:
+            mode === "admin" ||
+            isTriggeringEmergency ||
+            isDroppingBlockPin ||
+            isDrawingAltRoute ||
+            isPickingAnyDestination,
+        }}
+        panning={{
+          disabled: Boolean(draggingNodeId),
+          velocityDisabled: false,
+        }}
+      >
+        {({ zoomIn, zoomOut, resetTransform }) => (
+          <>
+            {/* UNIVERSAL QUICK-ACTION TOOLBAR (COMMAND CENTER PILLS) */}
+            <div className="absolute top-3 left-3 right-16 sm:right-auto z-20 flex flex-wrap items-center gap-2 pointer-events-none">
+              {canTriggerEmergency && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearPopovers();
+                    onToggleTriggerEmergency();
+                  }}
+                  className={`pointer-events-auto flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
+                    isTriggeringEmergency
+                      ? "bg-rose-600 border-white text-white ring-2 ring-rose-400 animate-pulse shadow-[0_0_24px_rgba(244,63,94,0.75)]"
+                      : "bg-gradient-to-r from-red-700/95 via-red-600/95 to-rose-700/95 hover:from-red-600 hover:to-rose-600 border-red-400/75 text-white shadow-[0_0_20px_rgba(239,68,68,0.45)]"
+                  }`}
+                >
+                  <Siren className="w-4 h-4 shrink-0" />
+                  <span>
+                    {isTriggeringEmergency
+                      ? "Cancel Emergency"
+                      : "Emergency Alarm"}
+                  </span>
+                </button>
+              )}
+
+              {mode === "medical" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearPopovers();
+                    onTogglePickAnyDestination();
+                  }}
+                  className={`pointer-events-auto flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
+                    isPickingAnyDestination
+                      ? "cmd-pill-active-blue text-white ring-2 ring-sky-300/70"
+                      : "bg-gradient-to-r from-blue-600/90 to-sky-600/90 hover:from-blue-500 hover:to-sky-500 border-sky-300/75 text-white shadow-[0_0_18px_rgba(56,189,248,0.38)]"
+                  }`}
+                >
+                  <MapPin className="w-4 h-4 shrink-0" />
+                  <span>
+                    {isPickingAnyDestination ? "Cancel Pin" : "Go Anywhere"}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  clearPopovers();
+                  onToggleDropBlockPin();
+                }}
+                className={`pointer-events-auto flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
+                  isDroppingBlockPin
+                    ? "cmd-pill-active-red text-white ring-2 ring-red-400/70"
+                    : "bg-[#07132c]/90 hover:bg-red-950/90 border-red-400/45 text-red-100 hover:border-red-400 shadow-lg"
+                }`}
+              >
+                <Ban className="w-4 h-4 shrink-0 text-red-400" />
+                <span>
+                  {isDroppingBlockPin ? "Cancel Roadblock" : "Drop Roadblock"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  clearPopovers();
+                  onToggleDrawAltRoute();
+                }}
+                className={`pointer-events-auto flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
+                  isDrawingAltRoute
+                    ? "bg-emerald-600 border-emerald-300 text-white ring-2 ring-emerald-400/70 shadow-[0_0_18px_rgba(16,185,129,0.5)]"
+                    : "bg-[#07132c]/90 hover:bg-emerald-950/90 border-emerald-400/55 text-emerald-200 hover:text-white shadow-[0_0_14px_rgba(16,185,129,0.2)]"
+                }`}
+              >
+                <Route className="w-4 h-4 shrink-0 text-emerald-400" />
+                <span>
+                  {isDrawingAltRoute
+                    ? "Cancel Alt Route"
+                    : "Add Alternative Route"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowAllLabels((v) => !v)}
+                className={`pointer-events-auto flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold backdrop-blur-md border transition cursor-pointer ${
+                  showAllLabels
+                    ? "cmd-pill-active-blue text-white"
+                    : "bg-[#07132c]/90 hover:bg-[#0d1f44] border-sky-400/35 text-slate-200 hover:text-white shadow-lg"
+                }`}
+                title="Show or hide all area names on the map (click any area to see its name)"
+              >
+                {showAllLabels ? (
+                  <EyeOff className="w-3.5 h-3.5 shrink-0 text-sky-200" />
+                ) : (
+                  <Eye className="w-3.5 h-3.5 shrink-0 text-sky-300" />
+                )}
+                <span>
+                  {showAllLabels ? "Hide Names" : "Show Names"}
+                </span>
+              </button>
+            </div>
+
+            {/* Subtle Tactical Compass Rose (Decorative) */}
+            <div
+              className="hidden md:flex pointer-events-none absolute top-16 left-3.5 z-10 w-12 h-12 rounded-full bg-[#061026]/80 border border-sky-400/35 backdrop-blur-sm items-center justify-center shadow-lg"
+              aria-hidden="true"
+            >
+              <svg viewBox="0 0 48 48" className="w-11 h-11">
+                <circle cx="24" cy="24" r="16" fill="none" stroke="rgba(125,211,252,0.28)" strokeWidth="1" />
+                <polygon points="24,6 27.2,24 24,21 20.8,24" fill="#ef4444" />
+                <polygon points="24,42 27.2,24 24,27 20.8,24" fill="#cbd5e1" />
+                <circle cx="24" cy="24" r="2.2" fill="#ffffff" />
+                <text x="24" y="13" textAnchor="middle" fill="#f8fafc" fontSize="6.5" fontWeight="bold">N</text>
+                <text x="24" y="40.5" textAnchor="middle" fill="#94a3b8" fontSize="5.5" fontWeight="bold">S</text>
+                <text x="9.5" y="26" textAnchor="middle" fill="#94a3b8" fontSize="5.5" fontWeight="bold">W</text>
+                <text x="38.5" y="26" textAnchor="middle" fill="#94a3b8" fontSize="5.5" fontWeight="bold">E</text>
+              </svg>
+            </div>
+
+            {/* ACTIVE TOOL INSTRUCTION BANNER */}
+            {(isTriggeringEmergency ||
+              isDroppingBlockPin ||
+              isDrawingAltRoute ||
+              isPickingAnyDestination) && (
+              <div
+                className={`absolute top-14 left-3 right-16 sm:right-auto z-20 px-3 py-2 rounded-xl border text-xs font-semibold shadow-xl backdrop-blur flex items-center gap-2 ${
+                  isTriggeringEmergency
+                    ? "bg-rose-950/95 border-rose-400 text-rose-100"
+                    : isDroppingBlockPin
+                    ? "bg-red-950/95 border-red-500/60 text-red-100"
+                    : isDrawingAltRoute
+                    ? "bg-emerald-950/95 border-emerald-500/60 text-emerald-100"
+                    : "bg-sky-950/95 border-sky-500/60 text-sky-100"
+                }`}
+              >
+                <Crosshair className="w-4 h-4 shrink-0 animate-pulse" />
+                <span>
+                  {isTriggeringEmergency
+                    ? "Tap the EXACT emergency point on the map — Medical Team will be alerted & routed automatically."
+                    : isDroppingBlockPin
+                    ? "Tap anywhere on any road or site area to place a roadblock point."
+                    : isDrawingAltRoute
+                    ? `Tap points on the map to draw an alternative route (${draftAltWaypoints.length} pts).`
+                    : "Tap ANY spot on the map — ambulance routes to the nearest open road drop-off."}
+                </span>
+              </div>
+            )}
+
+            {/* Floating Zoom / Reset Controls */}
+            <div className="absolute top-3 right-3 z-20 flex flex-col gap-1.5">
+              <button
+                type="button"
+                onClick={() => zoomIn()}
+                className="w-10 h-10 rounded-xl bg-[#07132c]/90 hover:bg-[#0d2149] border border-sky-400/35 text-sky-100 hover:text-white flex items-center justify-center shadow-lg backdrop-blur-md cursor-pointer transition"
+                title="Zoom in"
+                aria-label="Zoom in"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => zoomOut()}
+                className="w-10 h-10 rounded-xl bg-[#07132c]/90 hover:bg-[#0d2149] border border-sky-400/35 text-sky-100 hover:text-white flex items-center justify-center shadow-lg backdrop-blur-md cursor-pointer transition"
+                title="Zoom out"
+                aria-label="Zoom out"
+              >
+                <Minus className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => resetTransform()}
+                className="w-10 h-10 rounded-xl bg-[#07132c]/90 hover:bg-[#0d2149] border border-sky-400/35 text-sky-100 hover:text-white flex items-center justify-center shadow-lg backdrop-blur-md cursor-pointer transition"
+                title="Reset view"
+                aria-label="Reset view"
+              >
+                <Maximize2 className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Interactive Map Legend */}
+            <div className="hidden sm:flex flex-wrap absolute bottom-3 left-3 z-20 items-center gap-3 px-3.5 py-2 rounded-xl bg-[#061026]/90 border border-sky-400/30 text-[11px] text-slate-200 backdrop-blur-md shadow-[0_6px_24px_rgba(2,6,23,0.75)]">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
+                Emergency
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-3 h-1 rounded-full bg-sky-400" />
+                Open Route
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-3 h-0.5 border-t-2 border-dashed border-amber-400" />
+                Foot Approach
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-3 h-1 rounded-full bg-emerald-400" />
+                Alt Route
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-full bg-red-600 border border-white inline-flex items-center justify-center text-[8px] font-black text-white leading-none">
+                  —
+                </span>
+                Road Closure
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rotate-45 rounded-[2px] bg-rose-900 border border-yellow-300 inline-block" />
+                Junction Closure
+              </span>
+              {mode === "safety" && (
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rotate-45 rounded-[2px] bg-indigo-950 border border-purple-400 inline-block" />
+                  Open Junction
+                </span>
+              )}
+            </div>
+
+            {/* Emergency Alert Detail Popover */}
+            {inspectedEmergency && (
+              <div className="absolute top-16 left-3 right-16 sm:right-auto sm:max-w-sm z-30 rounded-2xl bg-rose-950/95 border-2 border-rose-400 p-3.5 shadow-2xl backdrop-blur space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Siren className="w-4 h-4 shrink-0 text-rose-300 animate-pulse" />
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-white">
+                      LIVE EMERGENCY ALARM
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setInspectedEmergency(null)}
+                    className="p-1 rounded-md text-rose-200 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-white">
+                    {inspectedEmergency.location_name}
+                  </p>
+                  <p className="text-xs font-semibold text-rose-200 mt-0.5">
+                    {inspectedEmergency.emergency_type}
+                  </p>
+                  {inspectedEmergency.note && (
+                    <p className="text-xs text-rose-100/90 mt-1">
+                      {inspectedEmergency.note}
+                    </p>
+                  )}
+                </div>
+                <p className="text-[11px] text-rose-200/80">
+                  Triggered by{" "}
+                  <span className="font-semibold text-white">
+                    {inspectedEmergency.created_by_email}
+                  </span>{" "}
+                  •{" "}
+                  {new Date(inspectedEmergency.created_at).toLocaleTimeString(
+                    [],
+                    { hour: "2-digit", minute: "2-digit" }
+                  )}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onFocusEmergency(inspectedEmergency);
+                      setInspectedEmergency(null);
+                    }}
+                    className="flex-1 py-2 px-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Navigation className="w-3.5 h-3.5" />
+                    Route Here
+                  </button>
+                  {inspectedEmergency.status === "active" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onAcknowledgeEmergency(inspectedEmergency.id);
+                        setInspectedEmergency(null);
+                      }}
+                      className="flex-1 py-2 px-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Acknowledge
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onResolveEmergency(inspectedEmergency.id);
+                      setInspectedEmergency(null);
+                    }}
+                    className="w-full py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Resolve / Clear Alarm
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Closed Road Detail Popover */}
+            {inspectedClosedEdge && (
+              <div className="absolute top-16 left-3 right-16 sm:right-auto sm:max-w-sm z-30 rounded-2xl bg-slate-900/95 border border-red-500/50 p-3.5 shadow-2xl backdrop-blur">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <span
+                      className={`inline-block text-[10px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded ${
+                        inspectedClosedEdge.status === "closed"
+                          ? "bg-red-600/30 text-red-200 border border-red-500/50"
+                          : "bg-amber-500/20 text-amber-200 border border-amber-500/50"
+                      }`}
+                    >
+                      {inspectedClosedEdge.status === "closed"
+                        ? "Road Segment Closure"
+                        : "Road Segment Caution"}
+                    </span>
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <AlertTriangle
+                        className={`w-4 h-4 shrink-0 ${
+                          inspectedClosedEdge.status === "closed"
+                            ? "text-red-400"
+                            : "text-amber-400"
+                        }`}
+                      />
+                      <span className="text-xs font-bold uppercase tracking-wider text-white">
+                        {inspectedClosedEdge.road_name}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setInspectedClosedEdge(null)}
+                    className="p-1 rounded-md text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <p className="text-xs text-slate-200 mt-1.5">
+                  {inspectedClosedEdge.reason || "No reason specified."}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-2">
+                  Updated by{" "}
+                  <span className="text-slate-200 font-medium">
+                    {inspectedClosedEdge.updated_by_email || "Safety Team"}
+                  </span>{" "}
+                  •{" "}
+                  {new Date(inspectedClosedEdge.updated_at).toLocaleTimeString(
+                    [],
+                    { hour: "2-digit", minute: "2-digit" }
+                  )}
+                </p>
+              </div>
+            )}
+
+            {/* Main Junction Closure / Reopen Popover */}
+            {inspectedJunction && (() => {
+              const connectedCount = edges.filter(
+                (e) =>
+                  e.from_node_id === inspectedJunction.id ||
+                  e.to_node_id === inspectedJunction.id
+              ).length;
+              const isJctClosed = closedJunctionIds.has(inspectedJunction.id);
+              const isJctCaution = cautionJunctionIds.has(inspectedJunction.id);
+              return (
+                <div className="absolute top-16 left-3 right-16 sm:right-auto sm:w-80 z-30 rounded-2xl bg-slate-900/95 border border-purple-400/70 p-3.5 shadow-2xl backdrop-blur space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-purple-600/30 text-purple-200 border border-purple-400/50">
+                        Junction Control (All {connectedCount} Roads)
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <Ban
+                          className={`w-4 h-4 shrink-0 ${
+                            isJctClosed
+                              ? "text-rose-400"
+                              : isJctCaution
+                              ? "text-amber-400"
+                              : "text-purple-300"
+                          }`}
+                        />
+                        <span className="text-xs font-extrabold uppercase tracking-wider text-white truncate">
+                          {inspectedJunction.label}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        {getFullLocationName(
+                          inspectedJunction.label,
+                          inspectedJunction.full_name
+                        )}{' '}•{" "}
+                        {connectedCount} connected road
+                        {connectedCount === 1 ? "" : "s"}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setInspectedJunction(null)}
+                      className="p-1 rounded-md text-slate-400 hover:text-white cursor-pointer shrink-0"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <input
+                    type="text"
+                    value={junctionReason}
+                    onChange={(e) => setJunctionReason(e.target.value)}
+                    placeholder="Reason (e.g., Crane blocking intersection)"
+                    className="w-full rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                  />
+
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSetJunctionStatus(
+                          inspectedJunction,
+                          "closed",
+                          junctionReason
+                        );
+                        setInspectedJunction(null);
+                      }}
+                      className="py-2 px-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-[11px] font-extrabold transition cursor-pointer"
+                    >
+                      Close Jct
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSetJunctionStatus(
+                          inspectedJunction,
+                          "caution",
+                          junctionReason
+                        );
+                        setInspectedJunction(null);
+                      }}
+                      className="py-2 px-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-extrabold transition cursor-pointer"
+                    >
+                      Caution
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSetJunctionStatus(inspectedJunction, "open", "");
+                        setInspectedJunction(null);
+                      }}
+                      className="py-2 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold transition cursor-pointer"
+                    >
+                      Reopen
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Roadblock Pin Detail Popover */}
+            {inspectedPin && (
+              <div className="absolute top-16 left-3 right-16 sm:right-auto sm:max-w-sm z-30 rounded-2xl bg-slate-900/95 border border-red-500/60 p-3.5 shadow-2xl backdrop-blur space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Ban
+                      className={`w-4 h-4 shrink-0 ${
+                        inspectedPin.severity === "closed"
+                          ? "text-red-400"
+                          : "text-amber-400"
+                      }`}
+                    />
+                    <span className="text-xs font-bold uppercase tracking-wider text-white">
+                      {inspectedPin.severity === "closed"
+                        ? "Roadblock Point"
+                        : "Caution Point"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setInspectedPin(null)}
+                    className="p-1 rounded-md text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-red-200">
+                    {inspectedPin.road_name}
+                  </p>
+                  <p className="text-xs text-slate-200 mt-1">
+                    {inspectedPin.reason}
+                  </p>
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  Placed by{" "}
+                  <span className="text-slate-200 font-medium">
+                    {inspectedPin.created_by_email}
+                  </span>{" "}
+                  •{" "}
+                  {new Date(inspectedPin.created_at).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDeleteBlockPin(inspectedPin.id);
+                    setInspectedPin(null);
+                  }}
+                  className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Clear Roadblock (Reopen)
+                </button>
+              </div>
+            )}
+
+            {/* Custom Alternative Route Detail Popover */}
+            {inspectedAltRoute && (
+              <div className="absolute top-16 left-3 right-16 sm:right-auto sm:max-w-sm z-30 rounded-2xl bg-slate-900/95 border border-emerald-500/60 p-3.5 shadow-2xl backdrop-blur space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Route className="w-4 h-4 shrink-0 text-emerald-400" />
+                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-200">
+                      {inspectedAltRoute.title || "Alternative Route"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setInspectedAltRoute(null)}
+                    className="p-1 rounded-md text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                {inspectedAltRoute.note && (
+                  <p className="text-xs text-slate-200">
+                    {inspectedAltRoute.note}
+                  </p>
+                )}
+                {Array.isArray(inspectedAltRoute.waypoints) &&
+                  inspectedAltRoute.waypoints.length >= 2 && (
+                    <p className="text-[11px] font-semibold text-emerald-300">
+                      Est.{" "}
+                      {
+                        formatSiteMetrics(
+                          polylineDistance(inspectedAltRoute.waypoints)
+                        ).etaLabel
+                      }{" "}
+                      (~
+                      {
+                        formatSiteMetrics(
+                          polylineDistance(inspectedAltRoute.waypoints)
+                        ).meters
+                      }{" "}
+                      m)
+                    </p>
+                  )}
+                <p className="text-[11px] text-slate-400">
+                  Added by{" "}
+                  <span className="text-slate-200 font-medium">
+                    {inspectedAltRoute.created_by_email}
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDeleteAltRoute(inspectedAltRoute.id);
+                    setInspectedAltRoute(null);
+                  }}
+                  className="w-full py-2 px-3 rounded-xl bg-red-600/85 hover:bg-red-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Remove Alternative Route
+                </button>
+              </div>
+            )}
+
+            <TransformComponent
+              wrapperStyle={{ width: "100%", height: "100%" }}
+              contentStyle={{
+                width: "100%",
+                height: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <div className="relative inline-block max-w-full max-h-full">
+                <img
+                  src={layout.image_url}
+                  alt={layout.name}
+                  draggable={false}
+                  onLoad={(e) => {
+                    const img = e.currentTarget;
+                    if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                      setVbHeight(
+                        Math.round(
+                          (img.naturalHeight / img.naturalWidth) * VB_WIDTH
+                        )
+                      );
+                    }
+                  }}
+                  className="block max-w-full max-h-[calc(100vh-140px)] w-auto h-auto rounded-lg shadow-2xl border border-slate-800"
+                />
+
+                <svg
+                  ref={svgRef}
+                  viewBox={`0 0 ${VB_WIDTH} ${vbHeight}`}
+                  onClick={handleSvgClick}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerUp}
+                  onPointerLeave={handlePointerUp}
+                  className={`absolute inset-0 w-full h-full ${
+                    isCrosshairMode
+                      ? "cursor-crosshair"
+                      : "cursor-grab active:cursor-grabbing"
+                  }`}
+                >
+                  <defs>
+                    <filter
+                      id="blueGlow"
+                      x="-30%"
+                      y="-30%"
+                      width="160%"
+                      height="160%"
+                    >
+                      <feGaussianBlur stdDeviation="4" result="blur" />
+                      <feMerge>
+                        <feMergeNode in="blur" />
+                        <feMergeNode in="SourceGraphic" />
+                      </feMerge>
+                    </filter>
+                    <filter
+                      id="emeraldGlow"
+                      x="-30%"
+                      y="-30%"
+                      width="160%"
+                      height="160%"
+                    >
+                      <feGaussianBlur stdDeviation="4" result="blur" />
+                      <feMerge>
+                        <feMergeNode in="blur" />
+                        <feMergeNode in="SourceGraphic" />
+                      </feMerge>
+                    </filter>
+                    <filter
+                      id="emergencyGlow"
+                      x="-50%"
+                      y="-50%"
+                      width="200%"
+                      height="200%"
+                    >
+                      <feGaussianBlur stdDeviation="5" result="blur" />
+                      <feMerge>
+                        <feMergeNode in="blur" />
+                        <feMergeNode in="SourceGraphic" />
+                      </feMerge>
+                    </filter>
+                  </defs>
+
+                  {/* 1. BASE ROAD SEGMENTS (DENSE ~45M MICRO-SECTIONS) */}
+                  {edges.map((edge) => {
+                    const from = nodeMap.get(edge.from_node_id);
+                    const to = nodeMap.get(edge.to_node_id);
+                    if (!from || !to) return null;
+
+                    const x1 = toX(from.x_percent);
+                    const y1 = toY(from.y_percent);
+                    const x2 = toX(to.x_percent);
+                    const y2 = toY(to.y_percent);
+                    const mx = (x1 + x2) / 2;
+                    const my = (y1 + y2) / 2;
+
+                    const isClosed =
+                      edge.status === "closed" || pinClosedEdgeIds.has(edge.id);
+                    const isCaution =
+                      !isClosed &&
+                      (edge.status === "caution" ||
+                        pinCautionEdgeIds.has(edge.id));
+                    const isSelectedSafety =
+                      mode === "safety" && selectedEdgeId === edge.id;
+                    const isDraftAlt =
+                      mode === "safety" &&
+                      isPickingAlternate &&
+                      draftAltSet.has(edge.id);
+
+                    return (
+                      <g
+                        key={edge.id}
+                        onClick={(e) => handleEdgeInteraction(edge, e)}
+                        className={
+                          isCrosshairMode ? "cursor-crosshair" : "cursor-pointer"
+                        }
+                      >
+                        <title>
+                          {edge.road_name} (
+                          {isClosed
+                            ? "CLOSED"
+                            : isCaution
+                            ? "CAUTION"
+                            : "OPEN"}
+                          )
+                        </title>
+                        <line
+                          x1={x1}
+                          y1={y1}
+                          x2={x2}
+                          y2={y2}
+                          stroke="transparent"
+                          strokeWidth={24}
+                          strokeLinecap="round"
+                        />
+                        <line
+                          x1={x1}
+                          y1={y1}
+                          x2={x2}
+                          y2={y2}
+                          stroke="#020617"
+                          strokeOpacity={0.75}
+                          strokeWidth={
+                            isClosed
+                              ? 10
+                              : isSelectedSafety || isDraftAlt
+                              ? 11
+                              : 7
+                          }
+                          strokeLinecap="round"
+                        />
+                        <line
+                          x1={x1}
+                          y1={y1}
+                          x2={x2}
+                          y2={y2}
+                          stroke={
+                            isDraftAlt
+                              ? "#10b981"
+                              : isClosed
+                              ? "#ef4444"
+                              : isCaution
+                              ? "#f59e0b"
+                              : isSelectedSafety
+                              ? "#38bdf8"
+                              : "#cbd5e1"
+                          }
+                          strokeWidth={isClosed ? 6.5 : isDraftAlt ? 7 : 4.2}
+                          strokeDasharray={
+                            isClosed
+                              ? "10 7"
+                              : isCaution
+                              ? "7 5"
+                              : isDraftAlt
+                              ? "12 6"
+                              : undefined
+                          }
+                          strokeLinecap="round"
+                          className={
+                            isDraftAlt ? "animate-safety-flow" : undefined
+                          }
+                        />
+                        {edge.status === "closed" &&
+                          !pinClosedEdgeIds.has(edge.id) && (
+                            <g transform={`translate(${mx}, ${my})`} pointerEvents="none">
+                              <circle
+                                r={10.5}
+                                fill="#dc2626"
+                                stroke="#ffffff"
+                                strokeWidth={2}
+                              />
+                              <line
+                                x1={-5}
+                                y1={0}
+                                x2={5}
+                                y2={0}
+                                stroke="#ffffff"
+                                strokeWidth={3}
+                                strokeLinecap="round"
+                              />
+                              <g transform="translate(0, 17)">
+                                <rect
+                                  x={-34}
+                                  y={-7}
+                                  width={68}
+                                  height={13}
+                                  rx={4}
+                                  fill="#7f1d1d"
+                                  fillOpacity={0.95}
+                                  stroke="#fca5a5"
+                                  strokeWidth={1}
+                                />
+                                <text
+                                  y={2.3}
+                                  textAnchor="middle"
+                                  fill="#ffffff"
+                                  fontSize={7.5}
+                                  fontWeight="bold"
+                                >
+                                  ROAD CLOSED
+                                </text>
+                              </g>
+                            </g>
+                          )}
+                        {edge.status === "caution" &&
+                          !pinCautionEdgeIds.has(edge.id) && (
+                            <g transform={`translate(${mx}, ${my})`}>
+                              <circle
+                                r={8.5}
+                                fill="#f59e0b"
+                                stroke="#0f172a"
+                                strokeWidth={2}
+                              />
+                              <text
+                                y={3.5}
+                                textAnchor="middle"
+                                fill="#0f172a"
+                                fontSize={10.5}
+                                fontWeight="bold"
+                              >
+                                !
+                              </text>
+                            </g>
+                          )}
+                      </g>
+                    );
+                  })}
+
+                  {/* 2. AUTO-TRACED SHORTEST OPEN ROUTE (BLUE) */}
+                  {mode === "medical" &&
+                    anyPointRoute?.found &&
+                    anyPointRoute.edgeIds.map((edgeId) => {
+                      const edge = edges.find((e) => e.id === edgeId);
+                      if (!edge) return null;
+                      const from = nodeMap.get(edge.from_node_id);
+                      const to = nodeMap.get(edge.to_node_id);
+                      if (!from || !to) return null;
+                      const x1 = toX(from.x_percent);
+                      const y1 = toY(from.y_percent);
+                      const x2 = toX(to.x_percent);
+                      const y2 = toY(to.y_percent);
+
+                      return (
+                        <g key={`auto-${edgeId}`} pointerEvents="none">
+                          <line
+                            x1={x1}
+                            y1={y1}
+                            x2={x2}
+                            y2={y2}
+                            stroke="#0284c7"
+                            strokeOpacity={showAutoPrimary ? 0.55 : 0.22}
+                            strokeWidth={showAutoPrimary ? 15 : 9}
+                            strokeLinecap="round"
+                            filter={
+                              showAutoPrimary ? "url(#blueGlow)" : undefined
+                            }
+                          />
+                          <line
+                            x1={x1}
+                            y1={y1}
+                            x2={x2}
+                            y2={y2}
+                            stroke="#38bdf8"
+                            strokeOpacity={showAutoPrimary ? 1 : 0.45}
+                            strokeWidth={showAutoPrimary ? 7 : 4}
+                            strokeLinecap="round"
+                          />
+                          {showAutoPrimary && (
+                            <line
+                              x1={x1}
+                              y1={y1}
+                              x2={x2}
+                              y2={y2}
+                              stroke="#e0f2fe"
+                              strokeWidth={3}
+                              strokeDasharray="8 12"
+                              strokeLinecap="round"
+                              className="animate-route-flow"
+                            />
+                          )}
+                        </g>
+                      );
+                    })}
+
+                  {/* 2B. PARTIAL FINAL ROAD SEGMENT TO NEAREST DROP-OFF POINT */}
+                  {mode === "medical" &&
+                    anyPointRoute?.found &&
+                    anyPointRoute.approachFromPoint && (
+                      <g pointerEvents="none">
+                        <line
+                          x1={toX(anyPointRoute.approachFromPoint.x)}
+                          y1={toY(anyPointRoute.approachFromPoint.y)}
+                          x2={toX(anyPointRoute.dropOffPoint.x)}
+                          y2={toY(anyPointRoute.dropOffPoint.y)}
+                          stroke="#0284c7"
+                          strokeOpacity={showAutoPrimary ? 0.55 : 0.25}
+                          strokeWidth={showAutoPrimary ? 15 : 9}
+                          strokeLinecap="round"
+                          filter={
+                            showAutoPrimary ? "url(#blueGlow)" : undefined
+                          }
+                        />
+                        <line
+                          x1={toX(anyPointRoute.approachFromPoint.x)}
+                          y1={toY(anyPointRoute.approachFromPoint.y)}
+                          x2={toX(anyPointRoute.dropOffPoint.x)}
+                          y2={toY(anyPointRoute.dropOffPoint.y)}
+                          stroke="#38bdf8"
+                          strokeOpacity={showAutoPrimary ? 1 : 0.5}
+                          strokeWidth={showAutoPrimary ? 7 : 4}
+                          strokeLinecap="round"
+                        />
+                        {showAutoPrimary && (
+                          <line
+                            x1={toX(anyPointRoute.approachFromPoint.x)}
+                            y1={toY(anyPointRoute.approachFromPoint.y)}
+                            x2={toX(anyPointRoute.dropOffPoint.x)}
+                            y2={toY(anyPointRoute.dropOffPoint.y)}
+                            stroke="#e0f2fe"
+                            strokeWidth={3}
+                            strokeDasharray="8 12"
+                            strokeLinecap="round"
+                            className="animate-route-flow"
+                          />
+                        )}
+                      </g>
+                    )}
+
+                  {/* 2C. OFF-ROAD FINAL APPROACH CONNECTOR & NEAREST ROAD DROP-OFF */}
+                  {hasOffRoadLeg && anyPointRoute && (
+                    <g pointerEvents="none">
+                      <line
+                        x1={toX(anyPointRoute.dropOffPoint.x)}
+                        y1={toY(anyPointRoute.dropOffPoint.y)}
+                        x2={toX(anyPointRoute.targetPoint.x)}
+                        y2={toY(anyPointRoute.targetPoint.y)}
+                        stroke="#0f172a"
+                        strokeOpacity={0.85}
+                        strokeWidth={7.5}
+                        strokeDasharray="8 6"
+                        strokeLinecap="round"
+                      />
+                      <line
+                        x1={toX(anyPointRoute.dropOffPoint.x)}
+                        y1={toY(anyPointRoute.dropOffPoint.y)}
+                        x2={toX(anyPointRoute.targetPoint.x)}
+                        y2={toY(anyPointRoute.targetPoint.y)}
+                        stroke="#fbbf24"
+                        strokeWidth={4}
+                        strokeDasharray="8 6"
+                        strokeLinecap="round"
+                        className="animate-route-flow"
+                      />
+                      <g
+                        transform={`translate(${toX(
+                          anyPointRoute.dropOffPoint.x
+                        )}, ${toY(anyPointRoute.dropOffPoint.y)})`}
+                      >
+                        <circle
+                          r={14}
+                          fill="#f59e0b"
+                          fillOpacity={0.35}
+                          className="animate-pulse-ring"
+                        />
+                        <circle
+                          r={8.5}
+                          fill="#f59e0b"
+                          stroke="#ffffff"
+                          strokeWidth={2.2}
+                        />
+                        <circle r={3} fill="#0f172a" />
+                        <g transform="translate(0, -17)">
+                          <rect
+                            x={-48}
+                            y={-9}
+                            width={96}
+                            height={16}
+                            rx={5}
+                            fill="#92400e"
+                            fillOpacity={0.96}
+                            stroke="#fde68a"
+                            strokeWidth={1.1}
+                          />
+                          <text
+                            y={2.5}
+                            textAnchor="middle"
+                            fill="#ffffff"
+                            fontSize={8.5}
+                            fontWeight="bold"
+                          >
+                            ROAD DROP-OFF
+                          </text>
+                        </g>
+                      </g>
+                    </g>
+                  )}
+
+                  {/* 3. SAFETY RECOMMENDED SEGMENT ALTERNATE ROUTE (EMERALD GREEN) */}
+                  {mode === "medical" &&
+                    !customTargetPoint &&
+                    !activeEmergencyId &&
+                    safetyRoute &&
+                    !safetyRoute.hasBlockedEdge &&
+                    safetyRoute.edgeIds.map((edgeId) => {
+                      const edge = edges.find((e) => e.id === edgeId);
+                      if (!edge) return null;
+                      const from = nodeMap.get(edge.from_node_id);
+                      const to = nodeMap.get(edge.to_node_id);
+                      if (!from || !to) return null;
+                      const x1 = toX(from.x_percent);
+                      const y1 = toY(from.y_percent);
+                      const x2 = toX(to.x_percent);
+                      const y2 = toY(to.y_percent);
+
+                      return (
+                        <g key={`safety-${edgeId}`} pointerEvents="none">
+                          <line
+                            x1={x1}
+                            y1={y1}
+                            x2={x2}
+                            y2={y2}
+                            stroke="#059669"
+                            strokeOpacity={showSafetyPrimary ? 0.55 : 0.25}
+                            strokeWidth={showSafetyPrimary ? 16 : 10}
+                            strokeLinecap="round"
+                            filter={
+                              showSafetyPrimary
+                                ? "url(#emeraldGlow)"
+                                : undefined
+                            }
+                          />
+                          <line
+                            x1={x1}
+                            y1={y1}
+                            x2={x2}
+                            y2={y2}
+                            stroke="#10b981"
+                            strokeOpacity={showSafetyPrimary ? 1 : 0.5}
+                            strokeWidth={showSafetyPrimary ? 7.5 : 4.5}
+                            strokeLinecap="round"
+                          />
+                          {showSafetyPrimary && (
+                            <line
+                              x1={x1}
+                              y1={y1}
+                              x2={x2}
+                              y2={y2}
+                              stroke="#d1fae5"
+                              strokeWidth={3.2}
+                              strokeDasharray="10 8"
+                              strokeLinecap="round"
+                              className="animate-safety-flow"
+                            />
+                          )}
+                        </g>
+                      );
+                    })}
+
+                  {/* 3B. CUSTOM DRAWN ALTERNATIVE ROUTES */}
+                  {customAltRoutes.map((route) => {
+                    const pts = route.waypoints ?? [];
+                    if (pts.length < 2) return null;
+                    const pointsAttr = pts
+                      .map((p) => `${toX(p.x)},${toY(p.y)}`)
+                      .join(" ");
+                    const startPt = pts[0];
+                    const endPt = pts[pts.length - 1];
+                    const midPt = pts[Math.floor(pts.length / 2)];
+
+                    return (
+                      <g
+                        key={`custom-alt-${route.id}`}
+                        onClick={(e) => {
+                          if (
+                            isTriggeringEmergency ||
+                            isDroppingBlockPin ||
+                            isDrawingAltRoute ||
+                            isPickingAnyDestination
+                          )
+                            return;
+                          e.stopPropagation();
+                          clearPopovers();
+                          setInspectedAltRoute(route);
+                        }}
+                        className={
+                          isCrosshairMode ? "cursor-crosshair" : "cursor-pointer"
+                        }
+                      >
+                        <polyline
+                          points={pointsAttr}
+                          fill="none"
+                          stroke="transparent"
+                          strokeWidth={24}
+                          strokeLinejoin="round"
+                          strokeLinecap="round"
+                        />
+                        <polyline
+                          points={pointsAttr}
+                          fill="none"
+                          stroke="#059669"
+                          strokeOpacity={0.55}
+                          strokeWidth={15}
+                          strokeLinejoin="round"
+                          strokeLinecap="round"
+                          filter="url(#emeraldGlow)"
+                        />
+                        <polyline
+                          points={pointsAttr}
+                          fill="none"
+                          stroke="#10b981"
+                          strokeWidth={7}
+                          strokeLinejoin="round"
+                          strokeLinecap="round"
+                        />
+                        <polyline
+                          points={pointsAttr}
+                          fill="none"
+                          stroke="#ecfdf5"
+                          strokeWidth={3}
+                          strokeDasharray="10 8"
+                          strokeLinejoin="round"
+                          strokeLinecap="round"
+                          className="animate-safety-flow"
+                        />
+                        <circle
+                          cx={toX(startPt.x)}
+                          cy={toY(startPt.y)}
+                          r={7}
+                          fill="#059669"
+                          stroke="#ffffff"
+                          strokeWidth={2}
+                        />
+                        <circle
+                          cx={toX(endPt.x)}
+                          cy={toY(endPt.y)}
+                          r={8}
+                          fill="#10b981"
+                          stroke="#ffffff"
+                          strokeWidth={2.5}
+                        />
+                        {route.title && (
+                          <g
+                            transform={`translate(${toX(midPt.x)}, ${
+                              toY(midPt.y) - 16
+                            })`}
+                          >
+                            <rect
+                              x={-(route.title.length * 3.4 + 12)}
+                              y={-10}
+                              width={route.title.length * 6.8 + 24}
+                              height={18}
+                              rx={6}
+                              fill="#065f46"
+                              fillOpacity={0.95}
+                              stroke="#6ee7b7"
+                              strokeWidth={1.2}
+                            />
+                            <text
+                              y={2.5}
+                              textAnchor="middle"
+                              fill="#ecfdf5"
+                              fontSize={10}
+                              fontWeight="bold"
+                            >
+                              {route.title}
+                            </text>
+                          </g>
+                        )}
+                      </g>
+                    );
+                  })}
+
+                  {/* 3C. LIVE DRAFT ALTERNATIVE ROUTE */}
+                  {isDrawingAltRoute && draftAltWaypoints.length > 0 && (
+                    <g pointerEvents="none">
+                      {draftAltWaypoints.length >= 2 && (
+                        <>
+                          <polyline
+                            points={draftAltWaypoints
+                              .map((p) => `${toX(p.x)},${toY(p.y)}`)
+                              .join(" ")}
+                            fill="none"
+                            stroke="#059669"
+                            strokeWidth={12}
+                            strokeOpacity={0.5}
+                            strokeLinejoin="round"
+                            strokeLinecap="round"
+                          />
+                          <polyline
+                            points={draftAltWaypoints
+                              .map((p) => `${toX(p.x)},${toY(p.y)}`)
+                              .join(" ")}
+                            fill="none"
+                            stroke="#34d399"
+                            strokeWidth={6}
+                            strokeDasharray="10 6"
+                            strokeLinejoin="round"
+                            strokeLinecap="round"
+                            className="animate-safety-flow"
+                          />
+                        </>
+                      )}
+                      {draftAltWaypoints.map((pt, idx) => (
+                        <g
+                          key={`draft-wp-${idx}`}
+                          transform={`translate(${toX(pt.x)}, ${toY(pt.y)})`}
+                        >
+                          <circle
+                            r={9.5}
+                            fill="#059669"
+                            stroke="#ffffff"
+                            strokeWidth={2}
+                          />
+                          <text
+                            y={3.5}
+                            textAnchor="middle"
+                            fill="#ffffff"
+                            fontSize={10}
+                            fontWeight="bold"
+                          >
+                            {idx + 1}
+                          </text>
+                        </g>
+                      ))}
+                    </g>
+                  )}
+
+                  {/* 4. MAP NODES (ALL COMPLETE-NAMED AREAS, JUNCTIONS & CLINIC) */}
+                  {nodes.map((node) => {
+                    const cx = toX(node.x_percent);
+                    const cy = toY(node.y_percent);
+                    const isClinic = node.node_type === "clinic";
+                    const isZone = node.node_type === "zone";
+                    const isSelectedZone =
+                      !customTargetPoint &&
+                      !activeEmergencyId &&
+                      selectedZoneId === node.id;
+                    const isConnectSource =
+                      mode === "admin" && connectFromNodeId === node.id;
+                    const canDrag =
+                      mode === "admin" &&
+                      editorTool === "select" &&
+                      !isTriggeringEmergency &&
+                      !isDroppingBlockPin &&
+                      !isDrawingAltRoute &&
+                      !isPickingAnyDestination;
+
+                    const isClickedNode = clickedNodeId === node.id;
+                    const alwaysShowLabel =
+                      isClinic ||
+                      isSelectedZone ||
+                      isClickedNode ||
+                      isConnectSource ||
+                      (showAllLabels && isZone);
+
+                    const fullTitle = getFullLocationName(
+                      node.label,
+                      node.full_name
+                    );
+                    const isHovered = hoveredNode?.id === node.id;
+
+                    return (
+                      <g
+                        key={node.id}
+                        transform={`translate(${cx}, ${cy})`}
+                        onClick={(e) => handleNodeInteraction(node, e)}
+                        onMouseEnter={() => setHoveredNode(node)}
+                        onMouseLeave={() =>
+                          setHoveredNode((prev) =>
+                            prev?.id === node.id ? null : prev
+                          )
+                        }
+                        onPointerDown={(e) => {
+                          if (canDrag) {
+                            e.stopPropagation();
+                            setDraggingNodeId(node.id);
+                          }
+                        }}
+                        className={`group ${
+                          isCrosshairMode
+                            ? "cursor-crosshair"
+                            : canDrag
+                            ? "cursor-move"
+                            : "cursor-pointer"
+                        }`}
+                      >
+                        <title>
+                          {fullTitle !== node.label
+                            ? `${node.label} — ${fullTitle}`
+                            : node.label}
+                        </title>
+
+                        {isClinic && (
+                          <>
+                            <circle
+                              r={18}
+                              fill="#ef4444"
+                              fillOpacity={0.35}
+                              className="animate-pulse-ring"
+                            />
+                            <circle
+                              r={15}
+                              fill="#dc2626"
+                              stroke="#ffffff"
+                              strokeWidth={2.8}
+                            />
+                            <rect
+                              x={-3}
+                              y={-8.5}
+                              width={6}
+                              height={17}
+                              rx={1.2}
+                              fill="#ffffff"
+                            />
+                            <rect
+                              x={-8.5}
+                              y={-3}
+                              width={17}
+                              height={6}
+                              rx={1.2}
+                              fill="#ffffff"
+                            />
+                          </>
+                        )}
+
+                        {isZone && (
+                          <>
+                            {isSelectedZone && (
+                              <circle
+                                r={18}
+                                fill="#38bdf8"
+                                fillOpacity={0.4}
+                                className="animate-pulse-ring"
+                              />
+                            )}
+                            <circle r={14} fill="transparent" />
+                            <circle
+                              r={isSelectedZone ? 11.5 : 7.5}
+                              fill={isSelectedZone ? "#0284c7" : "#0f172a"}
+                              stroke={
+                                isConnectSource
+                                  ? "#facc15"
+                                  : isSelectedZone
+                                  ? "#ffffff"
+                                  : "#38bdf8"
+                              }
+                              strokeWidth={isSelectedZone ? 3 : 2}
+                            />
+                            <circle
+                              r={isSelectedZone ? 3.8 : 2.6}
+                              fill={isSelectedZone ? "#ffffff" : "#38bdf8"}
+                            />
+                          </>
+                        )}
+
+                        {node.node_type === "intersection" && (() => {
+                          const degree = nodeDegreeMap.get(node.id) ?? 0;
+                          const isRealJunction = degree >= 3;
+                          const isJctClosed = closedJunctionIds.has(node.id);
+                          const isJctCaution = cautionJunctionIds.has(node.id);
+
+                          // Mid-road 2-edge splitters are NOT junctions — keep hidden outside Admin mode
+                          // (unless explicitly selected) so only real T/4-way junctions appear as junction markers.
+                          if (!isRealJunction) {
+                            if (mode !== "admin" && !isSelectedZone && !isConnectSource) {
+                              return null;
+                            }
+                            return (
+                              <>
+                                <circle r={10} fill="transparent" />
+                                <circle
+                                  r={isSelectedZone ? 7 : isConnectSource ? 6 : 3.5}
+                                  fill={
+                                    isConnectSource
+                                      ? "#facc15"
+                                      : isSelectedZone
+                                      ? "#0284c7"
+                                      : "#334155"
+                                  }
+                                  stroke={isSelectedZone ? "#ffffff" : "#94a3b8"}
+                                  strokeWidth={1.5}
+                                />
+                              </>
+                            );
+                          }
+
+                          // Real Main Junction (3+ connected roads): rendered as a distinct DIAMOND (◆)
+                          // so Junction Closures are unmistakably separated from circular Road Closures (⛔).
+                          const half = isJctClosed
+                            ? 9.5
+                            : isJctCaution
+                            ? 8
+                            : isSelectedZone
+                            ? 8
+                            : mode === "admin"
+                            ? 6.5
+                            : mode === "safety"
+                            ? 6
+                            : 3.6;
+                          return (
+                            <>
+                              {isJctClosed && (
+                                <rect
+                                  x={-13}
+                                  y={-13}
+                                  width={26}
+                                  height={26}
+                                  rx={4}
+                                  transform="rotate(45)"
+                                  fill="#e11d48"
+                                  fillOpacity={0.35}
+                                  className="animate-pulse-ring"
+                                />
+                              )}
+                              {isSelectedZone && !isJctClosed && (
+                                <circle
+                                  r={14}
+                                  fill="#38bdf8"
+                                  fillOpacity={0.35}
+                                  className="animate-pulse-ring"
+                                />
+                              )}
+                              <circle r={13} fill="transparent" />
+                              <rect
+                                x={-half}
+                                y={-half}
+                                width={half * 2}
+                                height={half * 2}
+                                rx={2.2}
+                                transform="rotate(45)"
+                                fill={
+                                  isJctClosed
+                                    ? "#9f1239"
+                                    : isJctCaution
+                                    ? "#d97706"
+                                    : isConnectSource
+                                    ? "#facc15"
+                                    : isSelectedZone
+                                    ? "#0284c7"
+                                    : mode === "safety" || mode === "admin"
+                                    ? "#1e1b4b"
+                                    : "#1e293b"
+                                }
+                                stroke={
+                                  isJctClosed
+                                    ? "#fde047"
+                                    : isConnectSource || isSelectedZone
+                                    ? "#ffffff"
+                                    : isJctCaution
+                                    ? "#fef08a"
+                                    : mode === "safety" || mode === "admin"
+                                    ? "#c084fc"
+                                    : "#64748b"
+                                }
+                                strokeWidth={
+                                  isJctClosed
+                                    ? 2.4
+                                    : isSelectedZone || mode === "safety" || mode === "admin"
+                                    ? 1.9
+                                    : 1.2
+                                }
+                              />
+                              {isJctClosed ? (
+                                <>
+                                  <g
+                                    stroke="#ffffff"
+                                    strokeWidth={2.2}
+                                    strokeLinecap="round"
+                                    pointerEvents="none"
+                                  >
+                                    <line x1={-4} y1={-4} x2={4} y2={4} />
+                                    <line x1={4} y1={-4} x2={-4} y2={4} />
+                                  </g>
+                                  <g transform="translate(0, 20)" pointerEvents="none">
+                                    <rect
+                                      x={-33}
+                                      y={-7}
+                                      width={66}
+                                      height={13}
+                                      rx={4}
+                                      fill="#4c0519"
+                                      fillOpacity={0.96}
+                                      stroke="#fde047"
+                                      strokeWidth={1.1}
+                                    />
+                                    <text
+                                      y={2.3}
+                                      textAnchor="middle"
+                                      fill="#fef08a"
+                                      fontSize={7.5}
+                                      fontWeight="bold"
+                                    >
+                                      JCT CLOSED
+                                    </text>
+                                  </g>
+                                </>
+                              ) : (mode === "safety" || mode === "admin") && !isJctCaution && (
+                                <g
+                                  stroke="#e9d5ff"
+                                  strokeWidth={1.3}
+                                  strokeLinecap="round"
+                                  pointerEvents="none"
+                                >
+                                  <line x1={-2.6} y1={0} x2={2.6} y2={0} />
+                                  <line x1={0} y1={-2.6} x2={0} y2={2.6} />
+                                </g>
+                              )}
+                            </>
+                          );
+                        })()}
+
+                        {(isClinic || isZone || isSelectedZone || isClickedNode || isConnectSource || (mode === "admin" && showAllLabels)) && !isHovered && (
+                          <g
+                            transform={`translate(0, ${
+                              isClinic ? -24 : isSelectedZone || isClickedNode ? -19 : -15
+                            })`}
+                            pointerEvents="none"
+                            className={
+                              alwaysShowLabel
+                                ? "opacity-100"
+                                : "opacity-0 group-hover:opacity-100 transition-opacity duration-150"
+                            }
+                          >
+                            <rect
+                              x={-(node.label.length * 2.85 + 9)}
+                              y={-10}
+                              width={node.label.length * 5.7 + 18}
+                              height={17}
+                              rx={5.5}
+                              fill={
+                                isClinic
+                                  ? "#991b1b"
+                                  : isSelectedZone || isClickedNode
+                                  ? "#0369a1"
+                                  : "#0f172a"
+                              }
+                              fillOpacity={0.94}
+                              stroke={
+                                isClinic
+                                  ? "#fca5a5"
+                                  : isSelectedZone || isClickedNode
+                                  ? "#7dd3fc"
+                                  : "#38bdf8"
+                              }
+                              strokeWidth={1.1}
+                            />
+                            <text
+                              y={2}
+                              textAnchor="middle"
+                              fill="#ffffff"
+                              fontSize={8.8}
+                              fontWeight={
+                                isClinic || isSelectedZone || isClickedNode ? "bold" : "600"
+                              }
+                            >
+                              {node.label}
+                            </text>
+                          </g>
+                        )}
+                      </g>
+                    );
+                  })}
+
+                  {/* 4A-HOVER: FULL NAME FLOATING TOOLTIP ON MOUSE HOVER */}
+                  {hoveredNode && (() => {
+                    const hx = toX(hoveredNode.x_percent);
+                    const hy = toY(hoveredNode.y_percent);
+                    const shortLabel = hoveredNode.label;
+                    const fullLabel = getFullLocationName(
+                      shortLabel,
+                      hoveredNode.full_name
+                    );
+                    const hasDistinctFull = fullLabel !== shortLabel;
+                    const boxW = Math.min(
+                      380,
+                      Math.max(
+                        shortLabel.length * 6.4 + 26,
+                        fullLabel.length * 5.2 + 26
+                      )
+                    );
+                    const boxH = hasDistinctFull ? 34 : 21;
+                    const clampedX = Math.max(
+                      boxW / 2 + 8,
+                      Math.min(VB_WIDTH - boxW / 2 - 8, hx)
+                    );
+                    const showBelow = hy < boxH + 26;
+                    const boxY = showBelow ? hy + 16 : hy - boxH - 16;
+                    const isClinicHover = hoveredNode.node_type === "clinic";
+
+                    return (
+                      <g pointerEvents="none">
+                        <rect
+                          x={clampedX - boxW / 2}
+                          y={boxY}
+                          width={boxW}
+                          height={boxH}
+                          rx={7}
+                          fill={isClinicHover ? "#7f1d1d" : "#020617"}
+                          fillOpacity={0.96}
+                          stroke={isClinicHover ? "#fca5a5" : "#38bdf8"}
+                          strokeWidth={1.5}
+                        />
+                        <text
+                          x={clampedX}
+                          y={boxY + (hasDistinctFull ? 13 : 13.5)}
+                          textAnchor="middle"
+                          fill={isClinicHover ? "#fecaca" : "#38bdf8"}
+                          fontSize={9.2}
+                          fontWeight="bold"
+                        >
+                          {shortLabel}
+                        </text>
+                        {hasDistinctFull && (
+                          <text
+                            x={clampedX}
+                            y={boxY + 26}
+                            textAnchor="middle"
+                            fill="#f8fafc"
+                            fontSize={8.2}
+                            fontWeight="600"
+                          >
+                            {fullLabel.length > 68
+                              ? `${fullLabel.slice(0, 66)}…`
+                              : fullLabel}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })()}
+
+                  {/* 4B. CUSTOM "GO ANYWHERE" TAPPED DESTINATION PIN */}
+                  {mode === "medical" &&
+                    customTargetPoint &&
+                    !activeEmergencyId && (
+                      <g
+                        transform={`translate(${toX(
+                          customTargetPoint.x
+                        )}, ${toY(customTargetPoint.y)})`}
+                        pointerEvents="none"
+                      >
+                        <circle
+                          r={19}
+                          fill="#38bdf8"
+                          fillOpacity={0.35}
+                          className="animate-pulse-ring"
+                        />
+                        <circle
+                          r={11}
+                          fill="#0284c7"
+                          stroke="#ffffff"
+                          strokeWidth={2.8}
+                        />
+                        <circle r={4} fill="#ffffff" />
+                        <g transform="translate(0, -19)">
+                          <rect
+                            x={-(customTargetPoint.label.length * 3.1 + 10)}
+                            y={-10}
+                            width={customTargetPoint.label.length * 6.2 + 20}
+                            height={17}
+                            rx={6}
+                            fill="#0369a1"
+                            fillOpacity={0.96}
+                            stroke="#bae6fd"
+                            strokeWidth={1.2}
+                          />
+                          <text
+                            y={2}
+                            textAnchor="middle"
+                            fill="#ffffff"
+                            fontSize={9}
+                            fontWeight="bold"
+                          >
+                            {customTargetPoint.label}
+                          </text>
+                        </g>
+                      </g>
+                    )}
+
+                  {/* 5. DROPPED ROADBLOCK PINS */}
+                  {blockPins.map((pin) => {
+                    const px = toX(pin.x_percent);
+                    const py = toY(pin.y_percent);
+                    const isClosed = pin.severity === "closed";
+
+                    return (
+                      <g
+                        key={pin.id}
+                        transform={`translate(${px}, ${py})`}
+                        onClick={(e) => {
+                          if (
+                            isTriggeringEmergency ||
+                            isDroppingBlockPin ||
+                            isDrawingAltRoute ||
+                            isPickingAnyDestination
+                          )
+                            return;
+                          e.stopPropagation();
+                          clearPopovers();
+                          setInspectedPin(pin);
+                        }}
+                        className="cursor-pointer"
+                      >
+                        <circle
+                          r={18}
+                          fill={isClosed ? "#ef4444" : "#f59e0b"}
+                          fillOpacity={0.35}
+                          className="animate-pulse-ring"
+                        />
+                        <circle
+                          r={12.5}
+                          fill={isClosed ? "#dc2626" : "#d97706"}
+                          stroke="#ffffff"
+                          strokeWidth={2.5}
+                        />
+                        {isClosed ? (
+                          <line
+                            x1={-6}
+                            y1={0}
+                            x2={6}
+                            y2={0}
+                            stroke="#ffffff"
+                            strokeWidth={3.4}
+                            strokeLinecap="round"
+                          />
+                        ) : (
+                          <text
+                            y={4.5}
+                            textAnchor="middle"
+                            fill="#ffffff"
+                            fontSize={13}
+                            fontWeight="bold"
+                          >
+                            !
+                          </text>
+                        )}
+                        <g transform="translate(0, 21)">
+                          <rect
+                            x={-41}
+                            y={-8}
+                            width={82}
+                            height={15}
+                            rx={5}
+                            fill={isClosed ? "#7f1d1d" : "#78350f"}
+                            fillOpacity={0.95}
+                            stroke={isClosed ? "#fca5a5" : "#fcd34d"}
+                            strokeWidth={1}
+                          />
+                          <text
+                            y={2.5}
+                            textAnchor="middle"
+                            fill="#ffffff"
+                            fontSize={8}
+                            fontWeight="bold"
+                          >
+                            {isClosed ? "ROAD BLOCKED" : "ROAD CAUTION"}
+                          </text>
+                        </g>
+                      </g>
+                    );
+                  })}
+
+                  {/* 6. LIVE EMERGENCY ALARM BEACONS (HIGHEST VISUAL PRIORITY) */}
+                  {activeAlerts.map((alert) => {
+                    const ex = toX(alert.x_percent);
+                    const ey = toY(alert.y_percent);
+                    const isFocused = activeEmergencyId === alert.id;
+                    const badgeText = `EMERGENCY: ${alert.location_name}`;
+
+                    return (
+                      <g
+                        key={alert.id}
+                        transform={`translate(${ex}, ${ey})`}
+                        onClick={(e) => {
+                          if (
+                            isTriggeringEmergency ||
+                            isDroppingBlockPin ||
+                            isDrawingAltRoute ||
+                            isPickingAnyDestination
+                          )
+                            return;
+                          e.stopPropagation();
+                          clearPopovers();
+                          setInspectedEmergency(alert);
+                        }}
+                        className="cursor-pointer"
+                      >
+                        <circle
+                          r={isFocused ? 30 : 25}
+                          fill="#f43f5e"
+                          fillOpacity={0.35}
+                          className="animate-pulse-ring"
+                        />
+                        <circle
+                          r={18}
+                          fill="#e11d48"
+                          fillOpacity={0.5}
+                          filter="url(#emergencyGlow)"
+                        />
+                        <circle
+                          r={14}
+                          fill="#dc2626"
+                          stroke="#ffffff"
+                          strokeWidth={3}
+                        />
+                        <text
+                          y={4.5}
+                          textAnchor="middle"
+                          fill="#ffffff"
+                          fontSize={12}
+                          fontWeight="900"
+                        >
+                          SOS
+                        </text>
+                        <g transform="translate(0, -24)">
+                          <rect
+                            x={-(badgeText.length * 3.1 + 10)}
+                            y={-11}
+                            width={badgeText.length * 6.2 + 20}
+                            height={19}
+                            rx={6}
+                            fill="#be123c"
+                            fillOpacity={0.98}
+                            stroke="#ffffff"
+                            strokeWidth={1.5}
+                          />
+                          <text
+                            y={2.5}
+                            textAnchor="middle"
+                            fill="#ffffff"
+                            fontSize={9.5}
+                            fontWeight="bold"
+                          >
+                            {badgeText}
+                          </text>
+                        </g>
+                      </g>
+                    );
+                  })}
+
+                  {/* 7. PENDING ROADBLOCK OR EMERGENCY PREVIEW */}
+                  {pendingBlockPoint && (
+                    <g
+                      transform={`translate(${toX(pendingBlockPoint.x)}, ${toY(
+                        pendingBlockPoint.y
+                      )})`}
+                      pointerEvents="none"
+                    >
+                      <circle
+                        r={20}
+                        fill="#ef4444"
+                        fillOpacity={0.4}
+                        className="animate-pulse-ring"
+                      />
+                      <circle
+                        r={12}
+                        fill="#ef4444"
+                        stroke="#ffffff"
+                        strokeWidth={2.5}
+                        strokeDasharray="4 2"
+                      />
+                      <circle r={3.5} fill="#ffffff" />
+                    </g>
+                  )}
+
+                  {pendingEmergencyPoint && (
+                    <g
+                      transform={`translate(${toX(
+                        pendingEmergencyPoint.x
+                      )}, ${toY(pendingEmergencyPoint.y)})`}
+                      pointerEvents="none"
+                    >
+                      <circle
+                        r={26}
+                        fill="#f43f5e"
+                        fillOpacity={0.45}
+                        className="animate-pulse-ring"
+                      />
+                      <circle
+                        r={14}
+                        fill="#e11d48"
+                        stroke="#ffffff"
+                        strokeWidth={3}
+                        strokeDasharray="5 3"
+                      />
+                      <text
+                        y={4}
+                        textAnchor="middle"
+                        fill="#ffffff"
+                        fontSize={10}
+                        fontWeight="bold"
+                      >
+                        SOS
+                      </text>
+                    </g>
+                  )}
+                </svg>
+              </div>
+            </TransformComponent>
+
+            {mode === "admin" &&
+              !isTriggeringEmergency &&
+              !isDroppingBlockPin &&
+              !isDrawingAltRoute &&
+              !isPickingAnyDestination && (
+                <div className="absolute bottom-3 right-3 z-20 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-700 text-[11px] text-slate-200 flex items-center gap-1.5 backdrop-blur">
+                  <Crosshair className="w-3.5 h-3.5 text-sky-400" />
+                  {editorTool === "select" && "Drag nodes to reposition"}
+                  {editorTool === "add_intersection" &&
+                    "Tap/click map to add intersection"}
+                  {editorTool === "add_zone" &&
+                    "Tap/click map to place a Zone pin"}
+                  {editorTool === "add_clinic" &&
+                    "Tap/click map to set Medical Clinic"}
+                  {editorTool === "connect_road" &&
+                    (connectFromNodeId
+                      ? "Now tap the second node to connect road"
+                      : "Tap first node to start a road segment")}
+                  {editorTool === "delete" &&
+                    "Tap any node or road segment to delete"}
+                </div>
+              )}
+          </>
+        )}
+      </TransformWrapper>
+    </div>
+  );
+}
