@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   Download,
+  Globe,
   Lock,
   LogIn,
   Mail,
@@ -16,6 +17,7 @@ import {
   UserCog,
   UserPlus,
 } from "lucide-react";
+import { UI_STRINGS, type UiLang } from "@/lib/i18n";
 import {
   getKeepLoggedInPreference,
   getSupabaseBrowserClient,
@@ -44,6 +46,8 @@ interface AuthScreenProps {
   pendingCount: number;
   onTriggerInstall: () => void;
   isInstalled: boolean;
+  uiLang?: UiLang;
+  onToggleLang?: () => void;
 }
 
 export default function AuthScreen({
@@ -53,7 +57,10 @@ export default function AuthScreen({
   pendingCount,
   onTriggerInstall,
   isInstalled,
+  uiLang = "en",
+  onToggleLang,
 }: AuthScreenProps) {
+  const t = UI_STRINGS[uiLang];
   const supabaseReady = isSupabaseConfigured();
   const [authView, setAuthView] = useState<"signin" | "signup">("signin");
   const [signInMethod, setSignInMethod] = useState<"password" | "magic">(
@@ -211,6 +218,19 @@ export default function AuthScreen({
       <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[620px] h-[620px] rounded-full bg-red-600/10 blur-3xl" />
 
       <div className="w-full max-w-md relative z-10 space-y-5">
+        {onToggleLang && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={onToggleLang}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-900 border border-sky-500/40 text-sky-200 hover:text-white hover:border-sky-400 transition cursor-pointer shadow"
+              title={t.switchLangTitle}
+            >
+              <Globe className="w-3.5 h-3.5 text-sky-400" />
+              <span>{uiLang === "en" ? "中文 (Chinese)" : "English (EN)"}</span>
+            </button>
+          </div>
+        )}
         {/* Brand Header */}
         <div className="text-center space-y-2.5">
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-red-600 shadow-lg shadow-red-600/30 border border-red-400/30">
@@ -218,13 +238,13 @@ export default function AuthScreen({
           </div>
           <div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-              Nairyah-1 IPP Emergency Route Tracking
+              {t.appTitle}
             </h1>
             <p className="text-xs sm:text-sm font-semibold text-sky-300 mt-1">
-              Prepared by Dr. Sami Ullah, Company Physician Sepco3
+              {t.preparedBy}
             </p>
             <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5">
-              Site Emergency Medical Routing &amp; Live Road Closures
+              {t.subtitleAuth}
             </p>
           </div>
           {!isInstalled && (
@@ -234,7 +254,7 @@ export default function AuthScreen({
               className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-900 border border-slate-700 hover:border-red-500/60 text-slate-200 transition cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-red-400" />
-              Add Shortcut to Home Screen
+              {t.addShortcut}
             </button>
           )}
         </div>
@@ -256,7 +276,7 @@ export default function AuthScreen({
               }`}
             >
               <LogIn className="w-3.5 h-3.5" />
-              Staff Sign In
+              {t.staffSignIn}
             </button>
             <button
               type="button"
@@ -271,7 +291,7 @@ export default function AuthScreen({
               }`}
             >
               <UserPlus className="w-3.5 h-3.5" />
-              Create Staff Account
+              {t.createStaffAccount}
             </button>
           </div>
 
@@ -280,12 +300,10 @@ export default function AuthScreen({
               <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
               <div>
                 <p className="font-bold text-amber-100">
-                  Admin Approval Required
+                  {t.adminApprovalRequired}
                 </p>
                 <p className="text-amber-200/85 mt-0.5 leading-relaxed">
-                  Create your staff account below. Once the Project Admin
-                  approves your account, you will automatically receive access
-                  to the site map and live alerts.
+                  {t.adminApprovalBody}
                 </p>
               </div>
             </div>
@@ -318,13 +336,13 @@ export default function AuthScreen({
                     d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
                   />
                 </svg>
-                Continue with Google (Gmail)
+                {t.continueWithGoogle}
               </button>
 
               <div className="relative flex items-center">
                 <div className="flex-grow border-t border-slate-800" />
                 <span className="px-3 text-[11px] uppercase tracking-wider text-slate-500">
-                  or with email
+                  {t.orWithEmail}
                 </span>
                 <div className="flex-grow border-t border-slate-800" />
               </div>
@@ -344,7 +362,7 @@ export default function AuthScreen({
                       : "text-slate-400 hover:text-slate-200"
                   }`}
                 >
-                  Email &amp; Password
+                  {t.emailAndPassword}
                 </button>
                 <button
                   type="button"
@@ -355,7 +373,7 @@ export default function AuthScreen({
                       : "text-slate-400 hover:text-slate-200"
                   }`}
                 >
-                  Magic Link
+                  {t.magicLink}
                 </button>
               </div>
             )}
@@ -365,21 +383,21 @@ export default function AuthScreen({
                 <>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-                      Full Name
+                      {t.fullName}
                     </label>
                     <input
                       type="text"
                       required
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      placeholder="e.g., Ahmed Al-Qahtani"
+                      placeholder={t.fullNamePlaceholder}
                       className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-red-500"
                     />
                   </div>
 
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-                      Your Team / Department
+                      {t.teamDepartment}
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       <button
@@ -392,7 +410,7 @@ export default function AuthScreen({
                         }`}
                       >
                         <Stethoscope className="w-3.5 h-3.5" />
-                        Medical Team
+                        {t.medicalTeam}
                       </button>
                       <button
                         type="button"
@@ -404,7 +422,7 @@ export default function AuthScreen({
                         }`}
                       >
                         <ShieldAlert className="w-3.5 h-3.5" />
-                        Site Safety (HSE)
+                        {t.siteSafetyHse}
                       </button>
                     </div>
                   </div>
@@ -413,14 +431,14 @@ export default function AuthScreen({
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-                  Work Email
+                  {t.workEmail}
                 </label>
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@company.com or gmail.com"
+                  placeholder={t.workEmailPlaceholder}
                   className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-red-500"
                 />
               </div>
@@ -428,7 +446,7 @@ export default function AuthScreen({
               {(authView === "signup" || signInMethod === "password") && (
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-                    Password
+                    {t.password}
                   </label>
                   <input
                     type="password"
@@ -436,7 +454,7 @@ export default function AuthScreen({
                     minLength={6}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Min 6 characters"
+                    placeholder={t.passwordPlaceholder}
                     className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-red-500"
                   />
                 </div>
@@ -454,7 +472,7 @@ export default function AuthScreen({
                   className="h-4 w-4 rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-emerald-500/40 accent-emerald-500 cursor-pointer"
                 />
                 <span className="text-xs text-slate-200 font-medium">
-                  Always keep me logged in on this device
+                  {t.alwaysKeepLoggedIn}
                 </span>
               </label>
             </div>
@@ -484,17 +502,17 @@ export default function AuthScreen({
               {authView === "signup" ? (
                 <>
                   <UserPlus className="w-4 h-4" />
-                  Submit Account for Admin Approval
+                  {t.submitForApproval}
                 </>
               ) : signInMethod === "magic" && supabaseReady ? (
                 <>
                   <Mail className="w-4 h-4" />
-                  Send Magic Sign-In Link
+                  {t.sendMagicLink}
                 </>
               ) : (
                 <>
                   <Lock className="w-4 h-4" />
-                  Sign In
+                  {t.signIn}
                 </>
               )}
             </button>
@@ -506,18 +524,18 @@ export default function AuthScreen({
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
-              Quick Demo / Admin Preview
+              {t.quickDemoPreview}
             </span>
             {pendingCount > 0 && (
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-200">
-                {pendingCount} Pending Approval
+                {pendingCount} {t.pendingApproval}
               </span>
             )}
           </div>
           <p className="text-[11px] text-slate-400 leading-relaxed">
             {supabaseReady
-              ? "Or preview the Nairayah-1 layout offline without signing in:"
-              : "Test self-registration above, then open Doctor (Admin) below to approve the pending staff account:"}
+              ? t.previewOfflineHint
+              : t.previewLocalHint}
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <button

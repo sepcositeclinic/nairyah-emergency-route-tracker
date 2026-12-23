@@ -22,6 +22,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { UI_STRINGS, type UiLang } from "@/lib/i18n";
 import { getFullLocationName } from "@/lib/locationNames";
 import { formatSiteMetrics, polylineDistance } from "@/lib/routing";
 import type {
@@ -100,6 +101,7 @@ interface SiteMapProps {
   isMapFullscreen?: boolean;
   onToggleFullscreen?: () => void;
   onOpenMobileMenu?: () => void;
+  uiLang?: UiLang;
 }
 
 export default function SiteMap({
@@ -154,7 +156,9 @@ export default function SiteMap({
   isMapFullscreen = false,
   onToggleFullscreen,
   onOpenMobileMenu,
+  uiLang = "en",
 }: SiteMapProps) {
+  const t = UI_STRINGS[uiLang];
   const [vbHeight, setVbHeight] = useState<number>(566);
   const [showAllLabels, setShowAllLabels] = useState<boolean>(false);
   const [clickedNodeId, setClickedNodeId] = useState<string | null>(null);
@@ -508,10 +512,10 @@ export default function SiteMap({
                     onOpenMobileMenu();
                   }}
                   className="pointer-events-auto flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-[11px] sm:text-xs font-extrabold backdrop-blur-md border bg-[#07132c]/95 hover:bg-[#0d2149] border-sky-400/60 text-sky-100 hover:text-white shadow-lg transition cursor-pointer"
-                  title="Open routes, modes & controls"
+                  title={t.controlsTitle}
                 >
                   <PanelLeftOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-sky-300" />
-                  <span>Menu</span>
+                  <span>{t.menu}</span>
                 </button>
               )}
 
@@ -531,8 +535,8 @@ export default function SiteMap({
                   <Siren className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                   <span>
                     {isTriggeringEmergency
-                      ? "Cancel Emergency"
-                      : "Emergency Alarm"}
+                      ? t.cancelEmergency
+                      : t.emergencyAlarm}
                   </span>
                 </button>
               )}
@@ -552,7 +556,7 @@ export default function SiteMap({
                 >
                   <MapPin className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                   <span>
-                    {isPickingAnyDestination ? "Cancel Pin" : "Go Anywhere"}
+                    {isPickingAnyDestination ? t.cancelPin : t.goAnywhere}
                   </span>
                 </button>
               )}
@@ -571,7 +575,7 @@ export default function SiteMap({
               >
                 <Ban className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-red-400" />
                 <span>
-                  {isDroppingBlockPin ? "Cancel Closure" : "Road Closure"}
+                  {isDroppingBlockPin ? t.cancelClosure : t.roadClosure}
                 </span>
               </button>
 
@@ -589,7 +593,7 @@ export default function SiteMap({
               >
                 <Route className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-emerald-400" />
                 <span>
-                  {isDrawingAltRoute ? "Cancel Alt" : "Alt Route"}
+                  {isDrawingAltRoute ? t.cancelAlt : t.altRoute}
                 </span>
               </button>
 
@@ -601,7 +605,7 @@ export default function SiteMap({
                     ? "cmd-pill-active-blue text-white"
                     : "bg-[#07132c]/90 hover:bg-[#0d1f44] border-sky-400/35 text-slate-200 hover:text-white shadow-lg"
                 }`}
-                title="Show or hide all area names on the map (click any area to see its name)"
+                title={showAllLabels ? t.hideNames : t.showNames}
               >
                 {showAllLabels ? (
                   <EyeOff className="w-3.5 h-3.5 shrink-0 text-sky-200" />
@@ -609,7 +613,7 @@ export default function SiteMap({
                   <Eye className="w-3.5 h-3.5 shrink-0 text-sky-300" />
                 )}
                 <span>
-                  {showAllLabels ? "Hide Names" : "Show Names"}
+                  {showAllLabels ? t.hideNames : t.showNames}
                 </span>
               </button>
             </div>
@@ -650,12 +654,12 @@ export default function SiteMap({
                 <Crosshair className="w-4 h-4 shrink-0 animate-pulse" />
                 <span>
                   {isTriggeringEmergency
-                    ? "Tap the EXACT emergency point on the map — Medical Team will be alerted & routed automatically."
+                    ? t.bannerEmergency
                     : isDroppingBlockPin
-                    ? "Tap anywhere on any road or site area to place a roadblock point."
+                    ? t.bannerRoadblock
                     : isDrawingAltRoute
-                    ? `Tap points on the map to draw an alternative route (${draftAltWaypoints.length} pts).`
-                    : "Tap ANY spot on the map — ambulance routes to the nearest open road drop-off."}
+                    ? `${t.bannerAltRoutePrefix} (${draftAltWaypoints.length} ${t.pts}).`
+                    : t.bannerGoAnywhere}
                 </span>
               </div>
             )}
@@ -671,8 +675,8 @@ export default function SiteMap({
                       ? "bg-sky-600 hover:bg-sky-500 border-sky-300 text-white shadow-[0_0_16px_rgba(56,189,248,0.5)]"
                       : "bg-[#07132c]/95 hover:bg-[#0d2149] border-sky-400/55 text-sky-200 hover:text-white"
                   }`}
-                  title={isMapFullscreen ? "Exit full screen" : "Full screen / Landscape map"}
-                  aria-label={isMapFullscreen ? "Exit full screen" : "Full screen / Landscape map"}
+                  title={isMapFullscreen ? t.exitFullscreen : t.enterFullscreen}
+                  aria-label={isMapFullscreen ? t.exitFullscreen : t.enterFullscreen}
                 >
                   {isMapFullscreen ? (
                     <Minimize2 className="w-4 h-4" />
@@ -685,8 +689,8 @@ export default function SiteMap({
                 type="button"
                 onClick={() => zoomIn()}
                 className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#07132c]/90 hover:bg-[#0d2149] border border-sky-400/35 text-sky-100 hover:text-white flex items-center justify-center shadow-lg backdrop-blur-md cursor-pointer transition"
-                title="Zoom in"
-                aria-label="Zoom in"
+                title={t.zoomIn}
+                aria-label={t.zoomIn}
               >
                 <Plus className="w-4 h-4" />
               </button>
