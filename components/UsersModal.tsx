@@ -15,6 +15,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { UI_STRINGS, type UiLang } from "@/lib/i18n";
 import type { AccountStatus, Profile, UserRole } from "@/types/database";
 
 interface UsersModalProps {
@@ -29,21 +30,8 @@ interface UsersModalProps {
     roleOverride?: UserRole
   ) => Promise<void>;
   onClose: () => void;
+  uiLang?: UiLang;
 }
-
-const ROLES: Array<{ id: UserRole; label: string; icon: React.ReactNode }> = [
-  {
-    id: "medical",
-    label: "Medical",
-    icon: <Stethoscope className="w-3.5 h-3.5" />,
-  },
-  {
-    id: "safety",
-    label: "Safety",
-    icon: <ShieldAlert className="w-3.5 h-3.5" />,
-  },
-  { id: "admin", label: "Admin", icon: <UserCog className="w-3.5 h-3.5" /> },
-];
 
 export default function UsersModal({
   open,
@@ -53,12 +41,28 @@ export default function UsersModal({
   onUpdateRole,
   onUpdateStatus,
   onClose,
+  uiLang = "en",
 }: UsersModalProps) {
   const [pendingRoleDrafts, setPendingRoleDrafts] = useState<
     Record<string, UserRole>
   >({});
 
   if (!open) return null;
+  const t = UI_STRINGS[uiLang];
+
+  const ROLES: Array<{ id: UserRole; label: string; icon: React.ReactNode }> = [
+    {
+      id: "medical",
+      label: t.medical,
+      icon: <Stethoscope className="w-3.5 h-3.5" />,
+    },
+    {
+      id: "safety",
+      label: t.safety,
+      icon: <ShieldAlert className="w-3.5 h-3.5" />,
+    },
+    { id: "admin", label: t.admin, icon: <UserCog className="w-3.5 h-3.5" /> },
+  ];
 
   const pendingProfiles = profiles.filter((p) => p.status === "pending");
   const approvedProfiles = [...profiles]
@@ -84,19 +88,16 @@ export default function UsersModal({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-base font-bold text-white">
-                  Staff Approvals &amp; Admin Hierarchy
+                  {t.usersModalTitle}
                 </h2>
                 {isCurrentUserMainAdmin && (
                   <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200">
                     <Crown className="w-3 h-3 text-amber-300" />
-                    Main Admin
+                    {t.mainAdmin}
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-400">
-                Any Admin can approve staff • Only Main Admin can remove or
-                demote other Admins
-              </p>
+              <p className="text-xs text-slate-400">{t.usersModalSub}</p>
             </div>
           </div>
           <button
@@ -109,16 +110,16 @@ export default function UsersModal({
         </div>
 
         <div className="py-4 space-y-5 overflow-y-auto flex-1 pr-1">
-          {/* 1. PENDING APPROVALS (Any Admin can approve anyone) */}
+          {/* 1. PENDING APPROVALS */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <p className="text-xs font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5" />
-                Pending Admin Approval ({pendingProfiles.length})
+                {t.pendingAdminApproval} ({pendingProfiles.length})
               </p>
               {pendingProfiles.length > 0 && (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-200 animate-pulse">
-                  Action Required
+                  {t.actionRequired}
                 </span>
               )}
             </div>
@@ -126,7 +127,7 @@ export default function UsersModal({
             {pendingProfiles.length === 0 ? (
               <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-3 text-xs text-slate-400 flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                No staff accounts waiting for approval right now.
+                {t.noPendingStaff}
               </div>
             ) : (
               pendingProfiles.map((p) => {
@@ -143,7 +144,7 @@ export default function UsersModal({
                             {p.full_name || p.email.split("@")[0]}
                           </p>
                           <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-500/40">
-                            Pending
+                            {t.pendingBadge}
                           </span>
                         </div>
                         <p className="text-xs text-slate-300 truncate">
@@ -151,16 +152,15 @@ export default function UsersModal({
                         </p>
                         {p.department && (
                           <p className="text-[11px] text-amber-200/80 mt-0.5">
-                            Team: {p.department}
+                            {t.teamPrefix} {p.department}
                           </p>
                         )}
                       </div>
                     </div>
 
-                    {/* Choose role to grant on approval */}
                     <div className="space-y-1.5">
                       <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Assign Role Upon Approval
+                        {t.assignRoleLabel}
                       </p>
                       <div className="grid grid-cols-3 gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
                         {ROLES.map((r) => {
@@ -202,7 +202,7 @@ export default function UsersModal({
                         className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition cursor-pointer shadow"
                       >
                         <UserCheck className="w-4 h-4" />
-                        Approve Access
+                        {t.approveAccess}
                       </button>
                       <button
                         type="button"
@@ -210,7 +210,7 @@ export default function UsersModal({
                         className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-red-600/20 hover:bg-red-600/35 border border-red-500/40 text-red-200 text-xs font-bold transition cursor-pointer"
                       >
                         <XCircle className="w-4 h-4" />
-                        Reject
+                        {t.rejectBtn}
                       </button>
                     </div>
                   </div>
@@ -222,12 +222,10 @@ export default function UsersModal({
           {/* 2. APPROVED STAFF & ADMINS */}
           <div className="space-y-2">
             <p className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-              Approved Active Staff &amp; Admins ({approvedProfiles.length})
+              {t.approvedActiveStaff} ({approvedProfiles.length})
             </p>
             {approvedProfiles.length === 0 ? (
-              <p className="text-xs text-slate-400 py-2">
-                No approved staff yet.
-              </p>
+              <p className="text-xs text-slate-400 py-2">{t.noApprovedStaff}</p>
             ) : (
               approvedProfiles.map((p) => {
                 const isSelf =
@@ -235,11 +233,6 @@ export default function UsersModal({
                 const isTargetMainAdmin = Boolean(p.is_main_admin);
                 const isTargetCoAdmin =
                   p.role === "admin" && !isTargetMainAdmin;
-
-                // Protection rules:
-                // - Main Admin is ALWAYS protected (cannot be modified or removed by anyone)
-                // - Other Admins can ONLY be modified/removed by Main Admin
-                // - Non-admin staff can be managed by any Admin
                 const canModifyTarget =
                   !isTargetMainAdmin &&
                   !isSelf &&
@@ -262,21 +255,21 @@ export default function UsersModal({
                           </p>
                           {isSelf && (
                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-medium">
-                              You
+                              {t.youBadge}
                             </span>
                           )}
                           {isTargetMainAdmin ? (
                             <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-200 font-extrabold uppercase">
                               <Crown className="w-3 h-3 text-amber-300" />
-                              Main Admin
+                              {t.mainAdmin}
                             </span>
                           ) : isTargetCoAdmin ? (
                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-200 font-bold uppercase">
-                              Co-Admin
+                              {t.coAdmin}
                             </span>
                           ) : (
                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-semibold">
-                              Approved
+                              {t.approvedBadge}
                             </span>
                           )}
                         </div>
@@ -288,26 +281,21 @@ export default function UsersModal({
                       {isTargetMainAdmin ? (
                         <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[10px] font-bold text-amber-200 shrink-0">
                           <Lock className="w-3 h-3" />
-                          Protected
+                          {t.protectedBadge}
                         </span>
                       ) : canModifyTarget ? (
                         <button
                           type="button"
                           onClick={() => onUpdateStatus(p.id, "rejected")}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-red-950/70 border border-slate-700 hover:border-red-500/40 text-[11px] font-semibold text-slate-300 hover:text-red-200 transition cursor-pointer shrink-0"
-                          title={
-                            isTargetCoAdmin
-                              ? "Remove Co-Admin access"
-                              : "Revoke staff access"
-                          }
                         >
                           <Ban className="w-3 h-3" />
-                          {isTargetCoAdmin ? "Remove Admin" : "Revoke"}
+                          {isTargetCoAdmin ? t.removeAdmin : t.revokeBtn}
                         </button>
                       ) : isTargetCoAdmin && !isSelf ? (
                         <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[10px] font-semibold text-slate-400 shrink-0">
                           <Lock className="w-3 h-3" />
-                          Main Admin only
+                          {t.mainAdminOnly}
                         </span>
                       ) : null}
                     </div>
@@ -356,7 +344,7 @@ export default function UsersModal({
           {rejectedProfiles.length > 0 && (
             <div className="space-y-2">
               <p className="text-xs font-bold uppercase tracking-wider text-red-400">
-                Rejected / Revoked ({rejectedProfiles.length})
+                {t.rejectedRevoked} ({rejectedProfiles.length})
               </p>
               {rejectedProfiles.map((p) => (
                 <div
@@ -375,7 +363,7 @@ export default function UsersModal({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer shrink-0"
                   >
                     <UserCheck className="w-3.5 h-3.5" />
-                    Re-Approve
+                    {t.reApprove}
                   </button>
                 </div>
               ))}
@@ -389,7 +377,7 @@ export default function UsersModal({
             onClick={onClose}
             className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer"
           >
-            Done
+            {t.doneBtn}
           </button>
         </div>
       </div>

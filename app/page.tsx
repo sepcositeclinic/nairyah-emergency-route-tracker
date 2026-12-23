@@ -65,6 +65,11 @@ import {
 import {
   getFullLocationName,
   getSearchableLocationText,
+  translateEtaLabel,
+  translateLocationLabel,
+  translatePresetText,
+  translateRoadName,
+  translateRoleLabel,
 } from "@/lib/locationNames";
 import {
   findNearestRoadPoint,
@@ -2283,7 +2288,7 @@ export default function NairayahRoutesTrackerPage() {
   if (!authChecked) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-300 text-sm">
-        Loading Nairyah-1 IPP Emergency Route Tracking...
+        {t.loadingApp}
       </div>
     );
   }
@@ -2304,6 +2309,7 @@ export default function NairayahRoutesTrackerPage() {
         <InstallGuideModal
           open={pwa.showIosGuide}
           isIos={pwa.isIos}
+          uiLang={uiLang}
           onClose={() => pwa.setShowIosGuide(false)}
         />
       </>
@@ -2339,37 +2345,35 @@ export default function NairayahRoutesTrackerPage() {
                   : "bg-amber-500/15 border-amber-500/40 text-amber-200"
               }`}
             >
-              {isRejected ? "Access Not Approved" : "Pending Admin Approval"}
+              {isRejected ? t.accessNotApproved : t.pendingAdminApproval}
             </span>
             <h1 className="text-xl font-extrabold text-white">
               {isRejected
-                ? "Your account does not have access"
-                : "Waiting for Admin Approval"}
+                ? t.accountNoAccessTitle
+                : t.waitingApprovalTitle}
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              {isRejected
-                ? "Your access request was declined or revoked by the Project Admin. Please contact the Site Medical Lead / Admin if you believe this is a mistake."
-                : "Your staff account has been submitted successfully. As soon as the Project Admin approves your account, you will automatically receive access to Nairyah-1 IPP Emergency Route Tracking."}
+              {isRejected ? t.rejectedDesc : t.pendingDesc}
             </p>
           </div>
 
           <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-3.5 text-left text-xs space-y-1.5">
             <div className="flex justify-between gap-2">
-              <span className="text-slate-400">Name</span>
+              <span className="text-slate-400">{t.nameLabel}</span>
               <span className="font-semibold text-white truncate">
                 {currentUser.full_name || currentUser.email.split("@")[0]}
               </span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-slate-400">Email</span>
+              <span className="text-slate-400">{t.emailLabel}</span>
               <span className="font-semibold text-slate-200 truncate">
                 {currentUser.email}
               </span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-slate-400">Requested Team</span>
+              <span className="text-slate-400">{t.requestedTeamLabel}</span>
               <span className="font-semibold text-sky-300 uppercase">
-                {currentUser.department || currentUser.role}
+                {translateRoleLabel(currentUser.department || currentUser.role, uiLang)}
               </span>
             </div>
           </div>
@@ -2394,7 +2398,7 @@ export default function NairayahRoutesTrackerPage() {
                 className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                Check Approval Status
+                {t.checkApprovalStatus}
               </button>
             )}
             <button
@@ -2403,7 +2407,7 @@ export default function NairayahRoutesTrackerPage() {
               className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
-              Sign Out
+              {t.signOut}
             </button>
           </div>
         </div>
@@ -2417,8 +2421,12 @@ export default function NairayahRoutesTrackerPage() {
 
   const activeTargetLabel =
     activeEmergencyId && activeEmergency
-      ? `EMERGENCY: ${activeEmergency.location_name}`
-      : customTargetPoint?.label ?? selectedNode?.label ?? null;
+      ? `${t.emergencyPrefix} ${translateLocationLabel(activeEmergency.location_name, uiLang)}`
+      : customTargetPoint?.label
+      ? translateLocationLabel(customTargetPoint.label, uiLang)
+      : selectedNode?.label
+      ? translateLocationLabel(selectedNode.label, uiLang)
+      : null;
 
   const activeMetrics =
     !activeEmergencyId &&
@@ -2676,7 +2684,7 @@ export default function NairayahRoutesTrackerPage() {
                   : "bg-sky-500/25 text-sky-200 border border-sky-400/40"
               }`}
             >
-              {currentUser.role}
+              {translateRoleLabel(currentUser.role, uiLang)}
             </span>
           </div>
 
@@ -2719,16 +2727,16 @@ export default function NairayahRoutesTrackerPage() {
                   </div>
                   <div>
                     <p className="text-[11px] font-black uppercase tracking-[0.2em] text-amber-200">
-                      Site Emergency Siren Active
+                      {t.siteEmergencySirenActive}
                     </p>
                     <h2 className="text-lg sm:text-xl font-black uppercase tracking-wide text-white leading-tight">
-                      Emergency Alarm
+                      {t.emergencyAlarm}
                     </h2>
                   </div>
                 </div>
                 <div className="px-3 py-1.5 rounded-xl bg-black/55 border border-amber-300/70 text-right shrink-0">
                   <p className="text-[9px] font-bold uppercase tracking-wider text-amber-300">
-                    {soundMuted ? "Siren Muted" : "Siren Sounding"}
+                    {soundMuted ? t.sirenMuted : t.sirenSounding}
                   </p>
                   <p className="text-base font-mono font-black text-white tabular-nums">
                     {formatAlarmTimer(alarmSecondsLeft)}
@@ -2741,14 +2749,14 @@ export default function NairayahRoutesTrackerPage() {
                 <div className="rounded-2xl bg-red-950/60 border border-red-500/50 p-4 space-y-2">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-red-300">
-                      Incident Location
+                      {t.incidentLocation}
                     </span>
                     <span className="px-2 py-0.5 rounded-md bg-red-600 text-white text-[11px] font-extrabold uppercase">
-                      {primaryUnacknowledgedAlert.emergency_type}
+                      {translatePresetText(primaryUnacknowledgedAlert.emergency_type, uiLang)}
                     </span>
                   </div>
                   <p className="text-xl font-black text-white leading-snug">
-                    {primaryUnacknowledgedAlert.location_name}
+                    {translateLocationLabel(primaryUnacknowledgedAlert.location_name, uiLang)}
                   </p>
                   {primaryUnacknowledgedAlert.note && (
                     <p className="text-xs text-rose-100 bg-black/30 rounded-xl px-3 py-2 border border-red-500/30">
@@ -2757,7 +2765,7 @@ export default function NairayahRoutesTrackerPage() {
                   )}
                   <p className="text-[11px] text-slate-300 flex items-center gap-1.5 pt-1">
                     <Clock className="w-3.5 h-3.5 text-amber-300" />
-                    Reported by {primaryUnacknowledgedAlert.created_by_email} at{" "}
+                    {t.reportedBy} {primaryUnacknowledgedAlert.created_by_email} {t.atTime}{" "}
                     {new Date(
                       primaryUnacknowledgedAlert.created_at
                     ).toLocaleTimeString([], {
@@ -2777,7 +2785,7 @@ export default function NairayahRoutesTrackerPage() {
                     className="w-full py-3.5 px-4 rounded-2xl bg-amber-400 hover:bg-amber-300 active:scale-[0.99] text-slate-950 font-black text-sm sm:text-base uppercase tracking-wide flex items-center justify-center gap-2 shadow-lg shadow-amber-500/30 transition cursor-pointer"
                   >
                     <CheckCircle2 className="w-5 h-5" />
-                    Acknowledge &amp; Stop Alarm
+                    {t.acknowledgeAndStop}
                   </button>
                   <button
                     type="button"
@@ -2788,7 +2796,7 @@ export default function NairayahRoutesTrackerPage() {
                     className="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer"
                   >
                     <Navigation className="w-4 h-4 text-emerald-400" />
-                    View Shortest Route on Map (Keep Alarm Sounding)
+                    {t.viewRouteKeepAlarm}
                   </button>
                 </div>
               </div>
@@ -2821,32 +2829,32 @@ export default function NairayahRoutesTrackerPage() {
               <p className="text-xs sm:text-sm font-black tracking-wide uppercase flex items-center gap-1.5 flex-wrap">
                 <span>
                   {activeEmergency.status === "active"
-                    ? "EMERGENCY ALARM:"
-                    : "EMERGENCY ACKNOWLEDGED:"}
+                    ? t.emergencyAlarmColon
+                    : t.emergencyAckColon}
                 </span>
                 <span className="underline decoration-white/70">
-                  {activeEmergency.location_name}
+                  {translateLocationLabel(activeEmergency.location_name, uiLang)}
                 </span>
                 <span className="px-1.5 py-0.5 rounded bg-black/40 text-[10px] font-bold">
-                  {activeEmergency.emergency_type}
+                  {translatePresetText(activeEmergency.emergency_type, uiLang)}
                 </span>
                 {activeEmergency.status === "active" && (
                   <span className="px-2 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-black tabular-nums">
-                    {soundMuted ? "MUTED" : "SIREN SOUNDING"} •{" "}
+                    {soundMuted ? t.mutedUpper : t.sirenSoundingUpper} •{" "}
                     {formatAlarmTimer(alarmSecondsLeft)}
                   </span>
                 )}
               </p>
               <p className="text-[11px] text-rose-100 truncate">
                 {activeEmergency.note ? `${activeEmergency.note} • ` : ""}
-                Reported by {activeEmergency.created_by_email} at{" "}
+                {t.reportedBy} {activeEmergency.created_by_email} {t.atTime}{" "}
                 {new Date(activeEmergency.created_at).toLocaleTimeString([], {
                   hour: "2-digit",
                   minute: "2-digit",
                 })}
                 {activeEmergency.status === "acknowledged"
-                  ? ` • Acknowledged by ${activeEmergency.acknowledged_by_email} (Siren stopped)`
-                  : " • Shortest open route auto-mapped — acknowledge to silence alarm!"}
+                  ? ` • ${t.acknowledgedBy} ${activeEmergency.acknowledged_by_email} ${t.sirenStopped}`
+                  : ` • ${t.autoMappedSilenceHint}`}
               </p>
             </div>
           </div>
@@ -2858,7 +2866,7 @@ export default function NairayahRoutesTrackerPage() {
               className="px-2.5 py-1.5 rounded-lg bg-white text-rose-700 hover:bg-rose-50 text-xs font-extrabold flex items-center gap-1 shadow cursor-pointer"
             >
               <Navigation className="w-3.5 h-3.5" />
-              Show Route
+              {t.showRoute}
             </button>
             {activeEmergency.status === "active" && (
               <button
@@ -2867,7 +2875,7 @@ export default function NairayahRoutesTrackerPage() {
                 className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black flex items-center gap-1 shadow-md cursor-pointer"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                Acknowledge &amp; Stop Alarm
+                {t.acknowledgeAndStop}
               </button>
             )}
             <button
@@ -2875,7 +2883,7 @@ export default function NairayahRoutesTrackerPage() {
               onClick={() => handleResolveEmergency(activeEmergency.id)}
               className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow cursor-pointer"
             >
-              Resolve
+              {t.resolve}
             </button>
           </div>
         </div>
@@ -2891,10 +2899,7 @@ export default function NairayahRoutesTrackerPage() {
         !hasValidSafetyRoute && (
           <div className="shrink-0 bg-red-800 text-white px-4 py-2 flex items-center justify-center gap-2 text-xs sm:text-sm font-bold shadow-lg z-20">
             <AlertOctagon className="w-5 h-5 shrink-0 animate-pulse" />
-            <span>
-              All roads out of the clinic are currently blocked! Contact Site
-              Safety immediately.
-            </span>
+            <span>{t.allRoadsBlockedBanner}</span>
           </div>
         )}
 
@@ -3057,7 +3062,9 @@ export default function NairayahRoutesTrackerPage() {
                       {t.fixedOrigin}
                     </p>
                     <p className="text-xs font-bold text-white truncate">
-                      {clinicNode?.label ?? t.defaultClinic}
+                      {clinicNode
+                        ? translateLocationLabel(clinicNode.label, uiLang)
+                        : t.defaultClinic}
                     </p>
                   </div>
                 </div>
@@ -3151,14 +3158,15 @@ export default function NairayahRoutesTrackerPage() {
                                 />
                                 <div className="min-w-0">
                                   <p className="text-xs font-semibold text-white truncate">
-                                    {pt.label}
+                                    {translateLocationLabel(pt.label, uiLang)}
                                   </p>
-                                  {getFullLocationName(pt.label, pt.full_name) !==
-                                    pt.label && (
+                                  {getFullLocationName(pt.label, pt.full_name, uiLang) !==
+                                    translateLocationLabel(pt.label, uiLang) && (
                                     <p className="text-[10px] text-slate-400 truncate">
                                       {getFullLocationName(
                                         pt.label,
-                                        pt.full_name
+                                        pt.full_name,
+                                        uiLang
                                       )}
                                     </p>
                                   )}
@@ -3210,7 +3218,9 @@ export default function NairayahRoutesTrackerPage() {
                                 active ? "text-sky-200" : "text-sky-400/70"
                               }`}
                             />
-                            <span className="leading-snug truncate">{zone.label}</span>
+                            <span className="leading-snug truncate">
+                              {translateLocationLabel(zone.label, uiLang)}
+                            </span>
                           </span>
                           <span
                             className={`text-xs font-bold shrink-0 ${
@@ -3261,7 +3271,7 @@ export default function NairayahRoutesTrackerPage() {
                       {activeMetrics && (
                         <div className="text-right shrink-0">
                           <p className="text-sm font-black text-emerald-400 drop-shadow-[0_0_8px_rgba(52,211,153,0.45)]">
-                            {activeMetrics.etaLabel}
+                            {translateEtaLabel(activeMetrics.etaLabel, uiLang)}
                           </p>
                           <p className="text-[11px] text-sky-200/75">
                             ~{activeMetrics.meters} {t.mDrive}
@@ -3281,9 +3291,12 @@ export default function NairayahRoutesTrackerPage() {
                           <p className="text-amber-100/90 leading-snug">
                             {t.roadStopsAt}{" "}
                             <span className="font-semibold text-white">
-                              {anyPointRoute.dropOffRoadName.replace(
-                                /\s*\(Sec\s+\d+\/\d+\)$/i,
-                                ""
+                              {translateRoadName(
+                                anyPointRoute.dropOffRoadName.replace(
+                                  /\s*\(Sec\s+\d+\/\d+\)$/i,
+                                  ""
+                                ),
+                                uiLang
                               )}
                             </span>{" "}
                             {t.finalApproachIs}{" "}
@@ -3382,7 +3395,9 @@ export default function NairayahRoutesTrackerPage() {
                                 <span className="w-5 h-5 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-[10px] font-black flex items-center justify-center text-slate-950 shadow-[0_0_8px_rgba(52,211,153,0.45)] shrink-0">
                                   {idx + 1}
                                 </span>
-                                <span className="truncate font-medium">{rd}</span>
+                                <span className="truncate font-medium">
+                                  {translateRoadName(rd, uiLang)}
+                                </span>
                               </li>
                             ))}
                         </ol>
@@ -3418,10 +3433,10 @@ export default function NairayahRoutesTrackerPage() {
                       >
                         <div className="min-w-0 space-y-0.5">
                           <p className="text-xs font-bold text-red-200 truncate">
-                            {pin.road_name}
+                            {translateRoadName(pin.road_name, uiLang)}
                           </p>
                           <p className="text-[11px] text-slate-200">
-                            {pin.reason}
+                            {translatePresetText(pin.reason, uiLang)}
                           </p>
                           <p className="text-[10px] text-slate-400">
                             {pin.severity === "closed"
@@ -3478,8 +3493,8 @@ export default function NairayahRoutesTrackerPage() {
                             <p className="text-xs font-bold text-emerald-200 truncate">
                               {rec.title ||
                                 (tz
-                                  ? `To: ${tz.label}`
-                                  : "Site Alternative Route")}
+                                  ? `${t.toPrefix} ${translateLocationLabel(tz.label, uiLang)}`
+                                  : t.siteAltRoute)}
                             </p>
                             {rec.note && (
                               <p className="text-[11px] text-slate-300">
@@ -3488,9 +3503,9 @@ export default function NairayahRoutesTrackerPage() {
                             )}
                             <p className="text-[10px] text-slate-400">
                               {isDrawn
-                                ? `${rec.waypoints?.length ?? 0} waypoints`
-                                : `${rec.edge_ids.length} road sections`}{" "}
-                              • By {rec.created_by_email}
+                                ? `${rec.waypoints?.length ?? 0} ${t.waypointsLabel}`
+                                : `${rec.edge_ids.length} ${t.roadSectionsLabel}`}{" "}
+                              • {t.byLabel} {rec.created_by_email}
                             </p>
                           </div>
                           <button
@@ -3510,12 +3525,12 @@ export default function NairayahRoutesTrackerPage() {
                 <div className="space-y-2">
                   <p className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
                     <AlertTriangle className="w-3.5 h-3.5" />
-                    Closed Road Sections ({closedEdges.length})
+                    {t.closedRoadSections} ({closedEdges.length})
                   </p>
                   {closedEdges.length === 0 ? (
                     <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-3 text-xs text-emerald-200 flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      All main road sections are open.
+                      {t.allMainRoadsOpen}
                     </div>
                   ) : (
                     closedEdges.map((edge) => (
@@ -3524,13 +3539,15 @@ export default function NairayahRoutesTrackerPage() {
                         className="rounded-xl bg-red-950/35 border border-red-500/35 p-3 space-y-1"
                       >
                         <p className="text-xs font-bold text-red-200">
-                          {edge.road_name}
+                          {translateRoadName(edge.road_name, uiLang)}
                         </p>
                         <p className="text-xs text-slate-300">
-                          {edge.reason || "Blocked by Site Safety"}
+                          {edge.reason
+                            ? translatePresetText(edge.reason, uiLang)
+                            : t.blockedBySafety}
                         </p>
                         <p className="text-[10px] text-slate-400">
-                          By {edge.updated_by_email || "Safety"} •{" "}
+                          {t.byLabel} {edge.updated_by_email || t.safety} •{" "}
                           {new Date(edge.updated_at).toLocaleTimeString([], {
                             hour: "2-digit",
                             minute: "2-digit",
@@ -3601,7 +3618,7 @@ export default function NairayahRoutesTrackerPage() {
                         <option value="">{t.allAreasBypass}</option>
                         {zoneNodes.map((z) => (
                           <option key={z.id} value={z.id}>
-                            {z.label}
+                            {translateLocationLabel(z.label, uiLang)}
                           </option>
                         ))}
                       </select>
@@ -3669,7 +3686,9 @@ export default function NairayahRoutesTrackerPage() {
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="text-xs font-bold text-white leading-snug flex items-center gap-1.5 flex-wrap">
-                              <span>{alert.location_name}</span>
+                              <span>
+                                {translateLocationLabel(alert.location_name, uiLang)}
+                              </span>
                               <span
                                 className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded ${
                                   alert.status === "active"
@@ -3683,7 +3702,7 @@ export default function NairayahRoutesTrackerPage() {
                               </span>
                             </p>
                             <p className="text-[11px] text-rose-200">
-                              {alert.emergency_type}
+                              {translatePresetText(alert.emergency_type, uiLang)}
                             </p>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
@@ -3717,7 +3736,7 @@ export default function NairayahRoutesTrackerPage() {
                   <div className="rounded-2xl bg-slate-950 border border-slate-700 p-3.5 space-y-3">
                     <div className="flex items-center justify-between">
                       <p className="text-sm font-bold text-white truncate">
-                        {selectedEdge.road_name}
+                        {translateRoadName(selectedEdge.road_name, uiLang)}
                       </p>
                       <button
                         type="button"
@@ -3776,7 +3795,7 @@ export default function NairayahRoutesTrackerPage() {
                               onClick={() => setEdgeReasonDraft(preset)}
                               className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[10px] text-slate-300 cursor-pointer"
                             >
-                              {preset}
+                              {translatePresetText(preset, uiLang)}
                             </button>
                           ))}
                         </div>
@@ -3788,7 +3807,7 @@ export default function NairayahRoutesTrackerPage() {
                       onClick={handleSaveEdgeStatus}
                       className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition cursor-pointer"
                     >
-                      Save Live Road Update
+                      {t.saveLiveRoadUpdate}
                     </button>
 
                     {justClosedEdgeId === selectedEdge.id && (
@@ -3798,7 +3817,7 @@ export default function NairayahRoutesTrackerPage() {
                         className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Route className="w-4 h-4" />
-                        Mark Alternate Route on Map
+                        {t.markAltOnMap}
                       </button>
                     )}
                   </div>
@@ -3807,7 +3826,7 @@ export default function NairayahRoutesTrackerPage() {
                 {/* Quick Road Section List */}
                 <div className="space-y-1.5">
                   <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    Tap Road Section on Map ({edges.length})
+                    {t.tapRoadSectionOnMap} ({edges.length})
                   </p>
                   <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
                     {edges.map((edge) => (
@@ -3822,7 +3841,7 @@ export default function NairayahRoutesTrackerPage() {
                         }`}
                       >
                         <span className="truncate font-medium">
-                          {edge.road_name}
+                          {translateRoadName(edge.road_name, uiLang)}
                         </span>
                         <span
                           className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 ${
@@ -3833,7 +3852,11 @@ export default function NairayahRoutesTrackerPage() {
                               : "bg-emerald-500/20 text-emerald-300"
                           }`}
                         >
-                          {edge.status}
+                          {edge.status === "closed"
+                            ? t.closed
+                            : edge.status === "caution"
+                            ? t.caution
+                            : t.open}
                         </span>
                       </button>
                     ))}
@@ -3844,7 +3867,7 @@ export default function NairayahRoutesTrackerPage() {
                 {blockPins.length > 0 && (
                   <div className="space-y-2">
                     <p className="text-xs font-bold uppercase tracking-wider text-red-400">
-                      Dropped Roadblock Points ({blockPins.length})
+                      {t.droppedRoadblockPoints} ({blockPins.length})
                     </p>
                     {blockPins.map((pin) => (
                       <div
@@ -3853,10 +3876,10 @@ export default function NairayahRoutesTrackerPage() {
                       >
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-red-200 truncate">
-                            {pin.road_name}
+                            {translateRoadName(pin.road_name, uiLang)}
                           </p>
                           <p className="text-[11px] text-slate-300">
-                            {pin.reason}
+                            {translatePresetText(pin.reason, uiLang)}
                           </p>
                         </div>
                         <button
@@ -3885,7 +3908,7 @@ export default function NairayahRoutesTrackerPage() {
                     className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/40 text-sky-200 text-xs font-bold cursor-pointer"
                   >
                     <Layers className="w-4 h-4" />
-                    Layouts ({layouts.length})
+                    {t.layoutsBtn} ({layouts.length})
                   </button>
                   <button
                     type="button"
@@ -3893,7 +3916,7 @@ export default function NairayahRoutesTrackerPage() {
                     className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-200 text-xs font-bold cursor-pointer"
                   >
                     <Users className="w-4 h-4" />
-                    <span>Users ({profiles.length})</span>
+                    <span>{t.usersBtn} ({profiles.length})</span>
                     {pendingProfilesCount > 0 && (
                       <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black">
                         {pendingProfilesCount}
@@ -3905,7 +3928,7 @@ export default function NairayahRoutesTrackerPage() {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                      Visual Graph Builder
+                      {t.visualGraphBuilder}
                     </p>
                     <button
                       type="button"
@@ -3914,7 +3937,7 @@ export default function NairayahRoutesTrackerPage() {
                       className="inline-flex items-center gap-1 text-xs text-slate-300 hover:text-white disabled:opacity-35 cursor-pointer"
                     >
                       <Undo2 className="w-3.5 h-3.5" />
-                      Undo
+                      {t.undo}
                     </button>
                   </div>
 
@@ -3923,32 +3946,32 @@ export default function NairayahRoutesTrackerPage() {
                       [
                         {
                           id: "select",
-                          label: "Edit / Drag",
+                          label: t.toolEditDrag,
                           icon: <MousePointer2 className="w-3.5 h-3.5" />,
                         },
                         {
                           id: "connect_road",
-                          label: "Connect Road",
+                          label: t.toolConnectRoad,
                           icon: <GitBranch className="w-3.5 h-3.5" />,
                         },
                         {
                           id: "add_zone",
-                          label: "Add Area",
+                          label: t.toolAddArea,
                           icon: <MapPin className="w-3.5 h-3.5" />,
                         },
                         {
                           id: "add_intersection",
-                          label: "Intersection",
+                          label: t.toolIntersection,
                           icon: <PlusCircle className="w-3.5 h-3.5" />,
                         },
                         {
                           id: "add_clinic",
-                          label: "Set Clinic",
+                          label: t.toolSetClinic,
                           icon: <Activity className="w-3.5 h-3.5" />,
                         },
                         {
                           id: "delete",
-                          label: "Delete Item",
+                          label: t.toolDeleteItem,
                           icon: <Trash2 className="w-3.5 h-3.5" />,
                         },
                       ] as Array<{
@@ -3982,13 +4005,13 @@ export default function NairayahRoutesTrackerPage() {
                 {/* Editable Area / Location Names for Admin */}
                 <div className="space-y-2 rounded-xl bg-slate-950/80 border border-slate-800 p-3">
                   <p className="text-xs font-bold uppercase tracking-wider text-sky-300">
-                    Edit Area &amp; Location Names
+                    {t.editAreaNamesTitle}
                   </p>
                   {editingNodeId ? (
                     <div className="space-y-2">
                       <div className="space-y-1">
                         <label className="text-[10px] font-bold uppercase text-slate-400">
-                          Short Map Name (e.g., GT / HRSG)
+                          {t.shortMapNameLabel}
                         </label>
                         <input
                           type="text"
@@ -3999,7 +4022,7 @@ export default function NairayahRoutesTrackerPage() {
                       </div>
                       <div className="space-y-1">
                         <label className="text-[10px] font-bold uppercase text-slate-400">
-                          Full Hover Name
+                          {t.fullHoverNameLabel}
                         </label>
                         <input
                           type="text"
@@ -4014,27 +4037,27 @@ export default function NairayahRoutesTrackerPage() {
                           onClick={handleSaveNodeName}
                           className="flex-1 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer"
                         >
-                          Save Name
+                          {t.saveName}
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingNodeId(null)}
                           className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer"
                         >
-                          Cancel
+                          {t.cancel}
                         </button>
                       </div>
                     </div>
                   ) : (
                     <div className="space-y-2">
                       <p className="text-[11px] text-slate-400">
-                        Tap any area on the map or pick one below to rename it:
+                        {t.tapAreaToRename}
                       </p>
                       <input
                         type="text"
                         value={adminAreaFilter}
                         onChange={(e) => setAdminAreaFilter(e.target.value)}
-                        placeholder="Filter areas to rename..."
+                        placeholder={t.filterAreasPlaceholder}
                         className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
                       />
                       <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
@@ -4056,10 +4079,10 @@ export default function NairayahRoutesTrackerPage() {
                               className="w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-sky-600/20 border border-slate-800 hover:border-sky-500/40 text-xs text-slate-200 flex items-center justify-between gap-2 transition cursor-pointer"
                             >
                               <span className="truncate font-medium">
-                                {pt.label}
+                                {translateLocationLabel(pt.label, uiLang)}
                               </span>
                               <span className="text-[10px] text-sky-300 font-semibold shrink-0">
-                                Edit
+                                {t.edit}
                               </span>
                             </button>
                           ))}
@@ -4070,18 +4093,20 @@ export default function NairayahRoutesTrackerPage() {
 
                 <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3 text-xs text-slate-400 space-y-1">
                   <p className="font-semibold text-slate-200">
-                    Current Layout Stats
+                    {t.currentLayoutStats}
                   </p>
                   <p>
-                    • Clinic Origin:{" "}
+                    • {t.clinicOriginStat}{" "}
                     <span className="text-white">
-                      {clinicNode?.label ?? "Not placed"}
+                      {clinicNode
+                        ? translateLocationLabel(clinicNode.label, uiLang)
+                        : t.notPlaced}
                     </span>
                   </p>
                   <p>
-                    • Named Areas:{" "}
-                    <span className="text-white">{zoneNodes.length}</span> |
-                    Road Points:{" "}
+                    • {t.namedAreasStat}{" "}
+                    <span className="text-white">{zoneNodes.length}</span> |{" "}
+                    {t.roadPointsStat}{" "}
                     <span className="text-white">
                       {
                         nodes.filter((n) => n.node_type === "intersection")
@@ -4090,9 +4115,9 @@ export default function NairayahRoutesTrackerPage() {
                     </span>
                   </p>
                   <p>
-                    • Road Sections:{" "}
-                    <span className="text-white">{edges.length}</span> |
-                    Roadblock Pins:{" "}
+                    • {t.roadSectionsStat}{" "}
+                    <span className="text-white">{edges.length}</span> |{" "}
+                    {t.roadblockPinsStat}{" "}
                     <span className="text-white">{blockPins.length}</span>
                   </p>
                 </div>
@@ -4267,7 +4292,7 @@ export default function NairayahRoutesTrackerPage() {
                           : "bg-slate-950/80 text-rose-100 border-rose-500/40 hover:border-rose-300"
                       }`}
                     >
-                      {preset}
+                      {translatePresetText(preset, uiLang)}
                     </button>
                   ))}
                 </div>
@@ -4399,7 +4424,7 @@ export default function NairayahRoutesTrackerPage() {
                       }
                       className="px-2 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-[10px] text-slate-300 cursor-pointer"
                     >
-                      {preset}
+                      {translatePresetText(preset, uiLang)}
                     </button>
                   ))}
                 </div>
@@ -4445,11 +4470,12 @@ export default function NairayahRoutesTrackerPage() {
 
               {draftAltWaypoints.length >= 2 && (
                 <p className="text-[11px] font-semibold text-emerald-300">
-                  Est.{" "}
-                  {
+                  {t.estPrefix}{" "}
+                  {translateEtaLabel(
                     formatSiteMetrics(polylineDistance(draftAltWaypoints))
-                      .etaLabel
-                  }{" "}
+                      .etaLabel,
+                    uiLang
+                  )}{" "}
                   (~
                   {
                     formatSiteMetrics(polylineDistance(draftAltWaypoints))
@@ -4475,7 +4501,7 @@ export default function NairayahRoutesTrackerPage() {
                 <option value="">{t.allAreasSiteWide}</option>
                 {zoneNodes.map((z) => (
                   <option key={z.id} value={z.id}>
-                    {t.targetPrefix} {z.label}
+                    {t.targetPrefix} {translateLocationLabel(z.label, uiLang)}
                   </option>
                 ))}
               </select>
@@ -4497,7 +4523,7 @@ export default function NairayahRoutesTrackerPage() {
                   }
                   className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-bold text-slate-200 cursor-pointer"
                 >
-                  Undo Pt
+                  {t.undoPt}
                 </button>
                 <button
                   type="button"
@@ -4505,7 +4531,7 @@ export default function NairayahRoutesTrackerPage() {
                   onClick={() => setDraftAltWaypoints([])}
                   className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-bold text-slate-200 cursor-pointer"
                 >
-                  Clear
+                  {t.clear}
                 </button>
                 <button
                   type="button"
@@ -4513,7 +4539,7 @@ export default function NairayahRoutesTrackerPage() {
                   onClick={handleSaveCustomAltRoute}
                   className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-xs font-extrabold text-white cursor-pointer"
                 >
-                  Save Route
+                  {t.saveRoute}
                 </button>
               </div>
             </div>
@@ -4533,6 +4559,7 @@ export default function NairayahRoutesTrackerPage() {
       <InstallGuideModal
         open={pwa.showIosGuide}
         isIos={pwa.isIos}
+        uiLang={uiLang}
         onClose={() => pwa.setShowIosGuide(false)}
       />
       <UsersModal
@@ -4540,6 +4567,7 @@ export default function NairayahRoutesTrackerPage() {
         profiles={profiles}
         currentUserEmail={currentUser.email}
         isCurrentUserMainAdmin={Boolean(currentUser.is_main_admin)}
+        uiLang={uiLang}
         onUpdateRole={handleUpdateUserRole}
         onUpdateStatus={handleUpdateUserStatus}
         onClose={() => setShowUsersModal(false)}
@@ -4548,6 +4576,7 @@ export default function NairayahRoutesTrackerPage() {
         open={showLayoutsModal}
         layouts={layouts}
         activeLayoutId={activeLayout?.id ?? ""}
+        uiLang={uiLang}
         onActivateLayout={handleActivateLayout}
         onUploadLayout={handleUploadLayout}
         onClose={() => setShowLayoutsModal(false)}

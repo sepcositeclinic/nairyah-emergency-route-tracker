@@ -544,7 +544,7 @@ export default function AuthScreen({
               className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-red-600/15 hover:bg-red-600/25 border border-red-500/40 text-red-200 text-xs font-semibold transition cursor-pointer"
             >
               <UserCog className="w-4 h-4 text-red-400" />
-              Doctor (Admin)
+              {t.doctorAdminBtn}
             </button>
             <button
               type="button"
@@ -552,7 +552,7 @@ export default function AuthScreen({
               className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 text-xs font-semibold transition cursor-pointer"
             >
               <ShieldAlert className="w-4 h-4 text-amber-400" />
-              Site Safety
+              {t.siteSafetyBtn}
             </button>
             <button
               type="button"
@@ -560,7 +560,7 @@ export default function AuthScreen({
               className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-200 text-xs font-semibold transition cursor-pointer"
             >
               <Stethoscope className="w-4 h-4 text-sky-400" />
-              Medical Team
+              {t.medicalTeam}
             </button>
           </div>
         </div>

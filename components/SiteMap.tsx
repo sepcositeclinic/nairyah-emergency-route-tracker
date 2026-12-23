@@ -23,7 +23,21 @@ import {
   X,
 } from "lucide-react";
 import { UI_STRINGS, type UiLang } from "@/lib/i18n";
-import { getFullLocationName } from "@/lib/locationNames";
+import {
+  getFullLocationName,
+  translateEtaLabel,
+  translateLocationLabel,
+  translatePresetText,
+  translateRoadName,
+} from "@/lib/locationNames";
+
+function estimateSvgTextWidth(text: string, asciiUnit = 5.7, cjkUnit = 9.4): number {
+  let total = 0;
+  for (const ch of text) {
+    total += /[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? cjkUnit : asciiUnit;
+  }
+  return total;
+}
 import { formatSiteMetrics, polylineDistance } from "@/lib/routing";
 import type {
   AnyPointRoute,
@@ -698,8 +712,8 @@ export default function SiteMap({
                 type="button"
                 onClick={() => zoomOut()}
                 className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#07132c]/90 hover:bg-[#0d2149] border border-sky-400/35 text-sky-100 hover:text-white flex items-center justify-center shadow-lg backdrop-blur-md cursor-pointer transition"
-                title="Zoom out"
-                aria-label="Zoom out"
+                title={t.zoomOut}
+                aria-label={t.zoomOut}
               >
                 <Minus className="w-4 h-4" />
               </button>
@@ -707,8 +721,8 @@ export default function SiteMap({
                 type="button"
                 onClick={() => resetTransform()}
                 className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#07132c]/90 hover:bg-[#0d2149] border border-sky-400/35 text-sky-100 hover:text-white flex items-center justify-center shadow-lg backdrop-blur-md cursor-pointer transition"
-                title="Reset zoom"
-                aria-label="Reset zoom"
+                title={t.resetZoom}
+                aria-label={t.resetZoom}
               >
                 <RotateCcw className="w-4 h-4" />
               </button>
@@ -718,34 +732,34 @@ export default function SiteMap({
             <div className="hidden sm:flex flex-wrap absolute bottom-3 left-3 z-20 items-center gap-3 px-3.5 py-2 rounded-xl bg-[#061026]/90 border border-sky-400/30 text-[11px] text-slate-200 backdrop-blur-md shadow-[0_6px_24px_rgba(2,6,23,0.75)]">
               <span className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
-                Emergency
+                {t.emergency}
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="w-3 h-1 rounded-full bg-sky-400" />
-                Open Route
+                {t.legendOpenRoute}
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="w-3 h-0.5 border-t-2 border-dashed border-amber-400" />
-                Foot Approach
+                {t.legendFootApproach}
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="w-3 h-1 rounded-full bg-emerald-400" />
-                Alt Route
+                {t.legendAltRoute}
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-full bg-red-600 border border-white inline-flex items-center justify-center text-[8px] font-black text-white leading-none">
                   —
                 </span>
-                Road Closure
+                {t.legendRoadClosure}
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rotate-45 rounded-[2px] bg-rose-900 border border-yellow-300 inline-block" />
-                Junction Closure
+                {t.legendJunctionClosure}
               </span>
               {mode === "safety" && (
                 <span className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rotate-45 rounded-[2px] bg-indigo-950 border border-purple-400 inline-block" />
-                  Open Junction
+                  {t.legendOpenJunction}
                 </span>
               )}
             </div>
@@ -757,7 +771,7 @@ export default function SiteMap({
                   <div className="flex items-center gap-2">
                     <Siren className="w-4 h-4 shrink-0 text-rose-300 animate-pulse" />
                     <span className="text-xs font-extrabold uppercase tracking-wider text-white">
-                      LIVE EMERGENCY ALARM
+                      {t.liveEmergencyAlarmUpper}
                     </span>
                   </div>
                   <button
@@ -770,10 +784,10 @@ export default function SiteMap({
                 </div>
                 <div>
                   <p className="text-xs font-bold text-white">
-                    {inspectedEmergency.location_name}
+                    {translateLocationLabel(inspectedEmergency.location_name, uiLang)}
                   </p>
                   <p className="text-xs font-semibold text-rose-200 mt-0.5">
-                    {inspectedEmergency.emergency_type}
+                    {translatePresetText(inspectedEmergency.emergency_type, uiLang)}
                   </p>
                   {inspectedEmergency.note && (
                     <p className="text-xs text-rose-100/90 mt-1">
@@ -782,7 +796,7 @@ export default function SiteMap({
                   )}
                 </div>
                 <p className="text-[11px] text-rose-200/80">
-                  Triggered by{" "}
+                  {t.triggeredBy}{" "}
                   <span className="font-semibold text-white">
                     {inspectedEmergency.created_by_email}
                   </span>{" "}
@@ -802,7 +816,7 @@ export default function SiteMap({
                     className="flex-1 py-2 px-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
                   >
                     <Navigation className="w-3.5 h-3.5" />
-                    Route Here
+                    {t.routeHere}
                   </button>
                   {inspectedEmergency.status === "active" && (
                     <button
@@ -814,7 +828,7 @@ export default function SiteMap({
                       className="flex-1 py-2 px-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      Acknowledge
+                      {t.acknowledge}
                     </button>
                   )}
                   <button
@@ -826,7 +840,7 @@ export default function SiteMap({
                     className="w-full py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    Resolve / Clear Alarm
+                    {t.resolveClearAlarm}
                   </button>
                 </div>
               </div>
@@ -845,8 +859,8 @@ export default function SiteMap({
                       }`}
                     >
                       {inspectedClosedEdge.status === "closed"
-                        ? "Road Segment Closure"
-                        : "Road Segment Caution"}
+                        ? t.roadSegmentClosure
+                        : t.roadSegmentCaution}
                     </span>
                     <div className="flex items-center gap-2 pt-0.5">
                       <AlertTriangle
@@ -857,7 +871,7 @@ export default function SiteMap({
                         }`}
                       />
                       <span className="text-xs font-bold uppercase tracking-wider text-white">
-                        {inspectedClosedEdge.road_name}
+                        {translateRoadName(inspectedClosedEdge.road_name, uiLang)}
                       </span>
                     </div>
                   </div>
@@ -870,12 +884,14 @@ export default function SiteMap({
                   </button>
                 </div>
                 <p className="text-xs text-slate-200 mt-1.5">
-                  {inspectedClosedEdge.reason || "No reason specified."}
+                  {inspectedClosedEdge.reason
+                    ? translatePresetText(inspectedClosedEdge.reason, uiLang)
+                    : t.noReasonSpecified}
                 </p>
                 <p className="text-[11px] text-slate-400 mt-2">
-                  Updated by{" "}
+                  {t.updatedBy}{" "}
                   <span className="text-slate-200 font-medium">
-                    {inspectedClosedEdge.updated_by_email || "Safety Team"}
+                    {inspectedClosedEdge.updated_by_email || t.safetyTeamFallback}
                   </span>{" "}
                   •{" "}
                   {new Date(inspectedClosedEdge.updated_at).toLocaleTimeString(
@@ -900,7 +916,9 @@ export default function SiteMap({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 space-y-1">
                       <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-purple-600/30 text-purple-200 border border-purple-400/50">
-                        Junction Control (All {connectedCount} Roads)
+                        {uiLang === "zh"
+                          ? `${t.junctionControlPrefix}（全部 ${connectedCount} ${t.allRoadsLabel}）`
+                          : `${t.junctionControlPrefix} (All ${connectedCount} ${t.allRoadsLabel})`}
                       </span>
                       <div className="flex items-center gap-1.5">
                         <Ban
@@ -913,16 +931,16 @@ export default function SiteMap({
                           }`}
                         />
                         <span className="text-xs font-extrabold uppercase tracking-wider text-white truncate">
-                          {inspectedJunction.label}
+                          {translateLocationLabel(inspectedJunction.label, uiLang)}
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-400 mt-0.5">
                         {getFullLocationName(
                           inspectedJunction.label,
-                          inspectedJunction.full_name
+                          inspectedJunction.full_name,
+                          uiLang
                         )}{' '}•{" "}
-                        {connectedCount} connected road
-                        {connectedCount === 1 ? "" : "s"}
+                        {connectedCount} {t.connectedRoads}
                       </p>
                     </div>
                     <button
@@ -938,7 +956,7 @@ export default function SiteMap({
                     type="text"
                     value={junctionReason}
                     onChange={(e) => setJunctionReason(e.target.value)}
-                    placeholder="Reason (e.g., Crane blocking intersection)"
+                    placeholder={t.junctionReasonPlaceholder}
                     className="w-full rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
                   />
 
@@ -955,7 +973,7 @@ export default function SiteMap({
                       }}
                       className="py-2 px-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-[11px] font-extrabold transition cursor-pointer"
                     >
-                      Close Jct
+                      {t.closeJct}
                     </button>
                     <button
                       type="button"
@@ -969,7 +987,7 @@ export default function SiteMap({
                       }}
                       className="py-2 px-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-extrabold transition cursor-pointer"
                     >
-                      Caution
+                      {t.caution}
                     </button>
                     <button
                       type="button"
@@ -979,7 +997,7 @@ export default function SiteMap({
                       }}
                       className="py-2 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold transition cursor-pointer"
                     >
-                      Reopen
+                      {t.reopen}
                     </button>
                   </div>
                 </div>
@@ -1000,8 +1018,8 @@ export default function SiteMap({
                     />
                     <span className="text-xs font-bold uppercase tracking-wider text-white">
                       {inspectedPin.severity === "closed"
-                        ? "Roadblock Point"
-                        : "Caution Point"}
+                        ? t.roadblockPointTitle
+                        : t.cautionPointTitle}
                     </span>
                   </div>
                   <button
@@ -1014,14 +1032,14 @@ export default function SiteMap({
                 </div>
                 <div>
                   <p className="text-xs font-bold text-red-200">
-                    {inspectedPin.road_name}
+                    {translateRoadName(inspectedPin.road_name, uiLang)}
                   </p>
                   <p className="text-xs text-slate-200 mt-1">
-                    {inspectedPin.reason}
+                    {translatePresetText(inspectedPin.reason, uiLang)}
                   </p>
                 </div>
                 <p className="text-[11px] text-slate-400">
-                  Placed by{" "}
+                  {t.placedBy}{" "}
                   <span className="text-slate-200 font-medium">
                     {inspectedPin.created_by_email}
                   </span>{" "}
@@ -1040,7 +1058,7 @@ export default function SiteMap({
                   className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  Clear Roadblock (Reopen)
+                  {t.clearRoadblockReopen}
                 </button>
               </div>
             )}
@@ -1052,7 +1070,7 @@ export default function SiteMap({
                   <div className="flex items-center gap-2">
                     <Route className="w-4 h-4 shrink-0 text-emerald-400" />
                     <span className="text-xs font-bold uppercase tracking-wider text-emerald-200">
-                      {inspectedAltRoute.title || "Alternative Route"}
+                      {inspectedAltRoute.title || t.alternativeRoute}
                     </span>
                   </div>
                   <button
@@ -1071,12 +1089,13 @@ export default function SiteMap({
                 {Array.isArray(inspectedAltRoute.waypoints) &&
                   inspectedAltRoute.waypoints.length >= 2 && (
                     <p className="text-[11px] font-semibold text-emerald-300">
-                      Est.{" "}
-                      {
+                      {t.estPrefix}{" "}
+                      {translateEtaLabel(
                         formatSiteMetrics(
                           polylineDistance(inspectedAltRoute.waypoints)
-                        ).etaLabel
-                      }{" "}
+                        ).etaLabel,
+                        uiLang
+                      )}{" "}
                       (~
                       {
                         formatSiteMetrics(
@@ -1087,7 +1106,7 @@ export default function SiteMap({
                     </p>
                   )}
                 <p className="text-[11px] text-slate-400">
-                  Added by{" "}
+                  {t.addedBy}{" "}
                   <span className="text-slate-200 font-medium">
                     {inspectedAltRoute.created_by_email}
                   </span>
@@ -1101,7 +1120,7 @@ export default function SiteMap({
                   className="w-full py-2 px-3 rounded-xl bg-red-600/85 hover:bg-red-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  Remove Alternative Route
+                  {t.removeAltRoute}
                 </button>
               </div>
             )}
@@ -1785,11 +1804,17 @@ export default function SiteMap({
                       isConnectSource ||
                       (showAllLabels && isZone);
 
+                    const displayLabel = translateLocationLabel(
+                      node.label,
+                      uiLang
+                    );
                     const fullTitle = getFullLocationName(
                       node.label,
-                      node.full_name
+                      node.full_name,
+                      uiLang
                     );
                     const isHovered = hoveredNode?.id === node.id;
+                    const pillTextW = estimateSvgTextWidth(displayLabel, 5.7, 9.4);
 
                     return (
                       <g
@@ -1817,9 +1842,9 @@ export default function SiteMap({
                         }`}
                       >
                         <title>
-                          {fullTitle !== node.label
-                            ? `${node.label} — ${fullTitle}`
-                            : node.label}
+                          {fullTitle !== displayLabel
+                            ? `${displayLabel} — ${fullTitle}`
+                            : displayLabel}
                         </title>
 
                         {isClinic && (
@@ -2022,7 +2047,7 @@ export default function SiteMap({
                                       fontSize={7.5}
                                       fontWeight="bold"
                                     >
-                                      JCT CLOSED
+                                      {t.jctClosedShort}
                                     </text>
                                   </g>
                                 </>
@@ -2054,9 +2079,9 @@ export default function SiteMap({
                             }
                           >
                             <rect
-                              x={-(node.label.length * 2.85 + 9)}
+                              x={-(pillTextW / 2 + 9)}
                               y={-10}
-                              width={node.label.length * 5.7 + 18}
+                              width={pillTextW + 18}
                               height={17}
                               rx={5.5}
                               fill={
@@ -2085,7 +2110,7 @@ export default function SiteMap({
                                 isClinic || isSelectedZone || isClickedNode ? "bold" : "600"
                               }
                             >
-                              {node.label}
+                              {displayLabel}
                             </text>
                           </g>
                         )}
@@ -2097,17 +2122,21 @@ export default function SiteMap({
                   {hoveredNode && (() => {
                     const hx = toX(hoveredNode.x_percent);
                     const hy = toY(hoveredNode.y_percent);
-                    const shortLabel = hoveredNode.label;
+                    const shortLabel = translateLocationLabel(
+                      hoveredNode.label,
+                      uiLang
+                    );
                     const fullLabel = getFullLocationName(
-                      shortLabel,
-                      hoveredNode.full_name
+                      hoveredNode.label,
+                      hoveredNode.full_name,
+                      uiLang
                     );
                     const hasDistinctFull = fullLabel !== shortLabel;
                     const boxW = Math.min(
-                      380,
+                      420,
                       Math.max(
-                        shortLabel.length * 6.4 + 26,
-                        fullLabel.length * 5.2 + 26
+                        estimateSvgTextWidth(shortLabel, 6.4, 10.2) + 26,
+                        estimateSvgTextWidth(fullLabel, 5.2, 8.8) + 26
                       )
                     );
                     const boxH = hasDistinctFull ? 34 : 21;
