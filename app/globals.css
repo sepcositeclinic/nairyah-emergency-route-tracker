@@ -183,3 +183,183 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(56, 189, 248, 0.65);
 }
+
+/* =====================================================================
+   PROMINENT GLOSSY ICON BADGES (BOTH LIGHT & DARK MODES)
+   ===================================================================== */
+.icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  flex-shrink: 0;
+}
+.icon-badge-red { background: linear-gradient(145deg, #f43f5e, #dc2626); color: #ffffff; }
+.icon-badge-amber { background: linear-gradient(145deg, #fbbf24, #d97706); color: #ffffff; }
+.icon-badge-blue { background: linear-gradient(145deg, #38bdf8, #0284c7); color: #ffffff; }
+.icon-badge-indigo { background: linear-gradient(145deg, #818cf8, #4f46e5); color: #ffffff; }
+.icon-badge-emerald { background: linear-gradient(145deg, #34d399, #059669); color: #ffffff; }
+
+/* =====================================================================
+   DAYTIME FROSTED GLASS — LIGHT MODE THEME (html.theme-light)
+   Scoped cleanly to UI chrome without altering map SVG roads or logic
+   ===================================================================== */
+html.theme-light body {
+  background: #f1f5fb;
+  color: #0f172a;
+}
+
+html.theme-light .cmd-bg {
+  background:
+    radial-gradient(ellipse 85% 45% at 15% 0%, rgba(56, 189, 248, 0.24), transparent 60%),
+    radial-gradient(ellipse 75% 40% at 88% 100%, rgba(99, 102, 241, 0.14), transparent 60%),
+    radial-gradient(ellipse 65% 35% at 45% 100%, rgba(16, 185, 129, 0.14), transparent 60%),
+    linear-gradient(135deg, #e7f0ff 0%, #f5f8fc 50%, #e4f3f8 100%);
+  color: #0f172a;
+}
+
+html.theme-light .cmd-header {
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.32);
+  box-shadow:
+    0 6px 24px rgba(15, 23, 42, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+html.theme-light .cmd-panel {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  border-color: rgba(148, 163, 184, 0.30);
+  box-shadow:
+    0 12px 32px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+html.theme-light .cmd-card {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border: 1px solid rgba(148, 163, 184, 0.30);
+  box-shadow:
+    0 6px 20px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+html.theme-light .cmd-map-frame {
+  background: #eef3f9;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  box-shadow:
+    0 12px 32px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+html.theme-light .cmd-location-active {
+  background: linear-gradient(90deg, #0284c7 0%, #2563eb 100%);
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow:
+    0 6px 18px rgba(2, 132, 199, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* Crisp readable ink & frosted controls inside Light Mode header & sidebar */
+html.theme-light .cmd-header h1,
+html.theme-light .cmd-panel h1,
+html.theme-light .cmd-panel h2,
+html.theme-light .cmd-panel h3 {
+  color: #0f172a;
+}
+
+html.theme-light .cmd-header .text-white,
+html.theme-light .cmd-panel .text-white {
+  color: #0f172a;
+}
+
+html.theme-light .cmd-header .text-slate-100,
+html.theme-light .cmd-header .text-slate-200,
+html.theme-light .cmd-header .text-slate-300,
+html.theme-light .cmd-panel .text-slate-100,
+html.theme-light .cmd-panel .text-slate-200,
+html.theme-light .cmd-panel .text-slate-300 {
+  color: #334155;
+}
+
+html.theme-light .cmd-header .text-slate-400,
+html.theme-light .cmd-panel .text-slate-400 {
+  color: #475569;
+}
+
+html.theme-light .cmd-header .text-sky-200\/80,
+html.theme-light .cmd-header .text-sky-300,
+html.theme-light .cmd-header .text-sky-300\/70,
+html.theme-light .cmd-panel .text-sky-200,
+html.theme-light .cmd-panel .text-sky-300 {
+  color: #0369a1;
+}
+
+html.theme-light .cmd-header .bg-\[\#040c1f\]\/90,
+html.theme-light .cmd-header .bg-\[\#061128\]\/90,
+html.theme-light .cmd-panel .bg-\[\#040c1f\]\/90 {
+  background-color: rgba(226, 232, 240, 0.72);
+  border-color: rgba(148, 163, 184, 0.38);
+}
+
+html.theme-light .cmd-header .bg-slate-800,
+html.theme-light .cmd-header .bg-slate-900,
+html.theme-light .cmd-panel .bg-slate-800,
+html.theme-light .cmd-panel .bg-slate-900,
+html.theme-light .cmd-panel .bg-slate-900\/80,
+html.theme-light .cmd-panel .bg-slate-950,
+html.theme-light .cmd-panel .bg-slate-950\/70,
+html.theme-light .cmd-panel .bg-slate-950\/80 {
+  background-color: rgba(255, 255, 255, 0.85);
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+html.theme-light .cmd-panel input,
+html.theme-light .cmd-panel textarea,
+html.theme-light .cmd-panel select {
+  background-color: rgba(255, 255, 255, 0.92);
+  border-color: rgba(148, 163, 184, 0.45);
+  color: #0f172a;
+}
+
+/* Preserve crisp white text inside vivid active / colored buttons */
+html.theme-light .cmd-pill-active-blue,
+html.theme-light .cmd-pill-active-blue *,
+html.theme-light .cmd-pill-active-red,
+html.theme-light .cmd-pill-active-red *,
+html.theme-light .cmd-location-active,
+html.theme-light .cmd-location-active *,
+html.theme-light .bg-red-600,
+html.theme-light .bg-red-600 *,
+html.theme-light .bg-rose-600,
+html.theme-light .bg-rose-600 *,
+html.theme-light .bg-sky-600,
+html.theme-light .bg-sky-600 *,
+html.theme-light .bg-blue-600,
+html.theme-light .bg-blue-600 *,
+html.theme-light .bg-emerald-600,
+html.theme-light .bg-emerald-600 * {
+  color: #ffffff;
+}
+
+html.theme-light .cmd-pill-active-amber,
+html.theme-light .cmd-pill-active-amber * {
+  color: #0f172a;
+}
+
+html.theme-light ::-webkit-scrollbar-track {
+  background: rgba(226, 232, 240, 0.65);
+}
+html.theme-light ::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.35);
+}
+html.theme-light ::-webkit-scrollbar-thumb:hover {
+  background: rgba(2, 132, 199, 0.55);
+}

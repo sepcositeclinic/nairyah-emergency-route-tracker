@@ -18,6 +18,7 @@ import {
   Layers,
   LogOut,
   MapPin,
+  Moon,
   MousePointer2,
   Navigation,
   PlusCircle,
@@ -28,6 +29,7 @@ import {
   ShieldCheck,
   Siren,
   Stethoscope,
+  Sun,
   Trash2,
   Undo2,
   UserCheck,
@@ -332,6 +334,7 @@ export default function NairayahRoutesTrackerPage() {
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   const [isMobileLandscape, setIsMobileLandscape] = useState(false);
   const [isMapFullscreen, setIsMapFullscreen] = useState(false);
+  const [uiTheme, setUiTheme] = useState<"light" | "dark">("light");
   const [zoneSearch, setZoneSearch] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
@@ -402,6 +405,33 @@ export default function NairayahRoutesTrackerPage() {
     setTimeout(() => {
       setToast((prev) => (prev === msg ? null : prev));
     }, 3600);
+  }, []);
+
+  // Load & sync Light / Dark frosted-glass theme preference
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const saved = window.localStorage.getItem("nairyah_ui_theme");
+      if (saved === "dark" || saved === "light") {
+        setUiTheme(saved);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.documentElement.classList.toggle("theme-light", uiTheme === "light");
+    try {
+      window.localStorage.setItem("nairyah_ui_theme", uiTheme);
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [uiTheme]);
+
+  const handleToggleTheme = useCallback(() => {
+    setUiTheme((prev) => (prev === "light" ? "dark" : "light"));
   }, []);
 
   // Detect mobile landscape orientation for automatic full-screen map mode
@@ -2451,13 +2481,15 @@ export default function NairayahRoutesTrackerPage() {
               setMode("medical");
               setIsPickingAlternate(false);
             }}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+            className={`flex items-center gap-2 pl-1.5 pr-3.5 py-1 rounded-xl text-xs font-extrabold transition cursor-pointer ${
               mode === "medical"
                 ? "cmd-pill-active-blue text-white"
                 : "text-slate-300 hover:text-white hover:bg-sky-500/10 border border-transparent"
             }`}
           >
-            <Siren className="w-3.5 h-3.5 text-rose-400" />
+            <span className="icon-badge icon-badge-red w-6 h-6">
+              <Siren className="w-3.5 h-3.5" />
+            </span>
             <span>Emergency</span>
             {emergencyAlerts.length > 0 && (
               <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-rose-600 text-[10px] font-black text-white animate-pulse">
@@ -2473,13 +2505,15 @@ export default function NairayahRoutesTrackerPage() {
                 setMode("safety");
                 setIsPickingAnyDestination(false);
               }}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+              className={`flex items-center gap-2 pl-1.5 pr-3.5 py-1 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                 mode === "safety"
                   ? "cmd-pill-active-amber text-slate-950"
                   : "text-slate-300 hover:text-white hover:bg-sky-500/10 border border-transparent"
               }`}
             >
-              <ShieldAlert className="w-3.5 h-3.5" />
+              <span className="icon-badge icon-badge-amber w-6 h-6">
+                <ShieldAlert className="w-3.5 h-3.5" />
+              </span>
               <span>Safety</span>
             </button>
           )}
@@ -2492,13 +2526,15 @@ export default function NairayahRoutesTrackerPage() {
                 setIsPickingAlternate(false);
                 setIsPickingAnyDestination(false);
               }}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+              className={`flex items-center gap-2 pl-1.5 pr-3.5 py-1 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                 mode === "admin"
                   ? "cmd-pill-active-red text-white"
                   : "text-slate-300 hover:text-white hover:bg-sky-500/10 border border-transparent"
               }`}
             >
-              <UserCog className="w-3.5 h-3.5" />
+              <span className="icon-badge icon-badge-indigo w-6 h-6">
+                <UserCog className="w-3.5 h-3.5" />
+              </span>
               <span>Admin</span>
             </button>
           )}
@@ -2526,6 +2562,28 @@ export default function NairayahRoutesTrackerPage() {
               )}
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={handleToggleTheme}
+            className="flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-xl bg-slate-800 border border-slate-700 text-xs font-extrabold text-slate-200 hover:text-white transition cursor-pointer"
+            title={uiTheme === "light" ? "Switch to Dark Mode" : "Switch to Light Mode"}
+          >
+            <span
+              className={`icon-badge w-6 h-6 ${
+                uiTheme === "light" ? "icon-badge-indigo" : "icon-badge-amber"
+              }`}
+            >
+              {uiTheme === "light" ? (
+                <Moon className="w-3.5 h-3.5" />
+              ) : (
+                <Sun className="w-3.5 h-3.5" />
+              )}
+            </span>
+            <span className="hidden sm:inline">
+              {uiTheme === "light" ? "Dark Mode" : "Light Mode"}
+            </span>
+          </button>
 
           <button
             type="button"
@@ -2838,14 +2896,29 @@ export default function NairayahRoutesTrackerPage() {
                 <span className="text-xs font-extrabold text-white truncate">
                   Nairyah-1 IPP Controls
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setMobilePanelOpen(false)}
-                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
-                  aria-label="Close menu"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleToggleTheme}
+                    className="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200 cursor-pointer"
+                    title={uiTheme === "light" ? "Switch to Dark Mode" : "Switch to Light Mode"}
+                  >
+                    {uiTheme === "light" ? (
+                      <Moon className="w-3.5 h-3.5 text-indigo-400" />
+                    ) : (
+                      <Sun className="w-3.5 h-3.5 text-amber-400" />
+                    )}
+                    <span>{uiTheme === "light" ? "Dark" : "Light"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobilePanelOpen(false)}
+                    className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                    aria-label="Close menu"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
               <div className="flex items-center gap-1">
                 <button
