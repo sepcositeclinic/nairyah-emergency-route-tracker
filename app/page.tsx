@@ -412,6 +412,7 @@ export default function NairayahRoutesTrackerPage() {
   const [showLayoutsModal, setShowLayoutsModal] = useState(false);
   const [isSeedingDefaultMap, setIsSeedingDefaultMap] = useState(false);
   const autoSeedAttemptedRef = useRef(false);
+  const autoSplitCorridorsAttemptedRef = useRef(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -680,6 +681,129 @@ export default function NairayahRoutesTrackerPage() {
     [loadSupabaseData, showToast]
   );
 
+  // One-time idempotent live upgrade: split any single-segment corridor between two junctions
+  // into at least 2 segments (or 3-4 for very long spans) without touching already-segmented roads.
+  const subdivideUnsegmentedCorridorsInSupabase = useCallback(
+    async (layoutId: string, adminEmail: string) => {
+      const supabase = getSupabaseBrowserClient();
+      if (!supabase) return;
+      try {
+        const [nodesRes, edgesRes, recRes] = await Promise.all([
+          supabase.from("map_nodes").select("*").eq("layout_id", layoutId),
+          supabase.from("road_edges").select("*").eq("layout_id", layoutId),
+          supabase.from("recommended_routes").select("*").eq("layout_id", layoutId),
+        ]);
+        const layoutNodes = (nodesRes.data as MapNode[]) ?? [];
+        const layoutEdges = (edgesRes.data as RoadEdge[]) ?? [];
+        const layoutRecs = (recRes.data as RecommendedRoute[]) ?? [];
+        if (layoutNodes.length === 0 || layoutEdges.length === 0) return;
+
+        const nodeMap = new Map<string, MapNode>(layoutNodes.map((n) => [n.id, n]));
+        const degreeMap = new Map<string, number>();
+        for (const edge of layoutEdges) {
+          degreeMap.set(edge.from_node_id, (degreeMap.get(edge.from_node_id) ?? 0) + 1);
+          degreeMap.set(edge.to_node_id, (degreeMap.get(edge.to_node_id) ?? 0) + 1);
+        }
+
+        const MAX_SEGMENT_LEN = 12.0;
+        const newNodes: Array<Omit<MapNode, "full_name"> & { full_name: string | null }> = [];
+        const newEdges: Array<{
+          id: string;
+          layout_id: string;
+          from_node_id: string;
+          to_node_id: string;
+          road_name: string;
+          status: RoadStatus;
+          is_safety_recommended: boolean;
+          reason: string | null;
+          updated_by_email: string;
+        }> = [];
+        const replacedEdgeMap = new Map<string, string[]>();
+
+        for (const edge of layoutEdges) {
+          const a = nodeMap.get(edge.from_node_id);
+          const b = nodeMap.get(edge.to_node_id);
+          if (!a || !b) continue;
+          const dist = Math.hypot(b.x_percent - a.x_percent, b.y_percent - a.y_percent);
+          const degA = degreeMap.get(edge.from_node_id) ?? 0;
+          const degB = degreeMap.get(edge.to_node_id) ?? 0;
+          if (degA === 2 || degB === 2 || dist < 0.5) continue;
+
+          const steps = Math.max(2, Math.ceil(dist / MAX_SEGMENT_LEN));
+          const baseName = edge.road_name.replace(/\s*\(Sec\s+\d+\/\d+\)$/i, "");
+          const chainNodeIds: string[] = [a.id];
+
+          for (let i = 1; i < steps; i++) {
+            const t = i / steps;
+            const ptId = crypto.randomUUID();
+            newNodes.push({
+              id: ptId,
+              layout_id: layoutId,
+              x_percent: Math.round((a.x_percent + t * (b.x_percent - a.x_percent)) * 100) / 100,
+              y_percent: Math.round((a.y_percent + t * (b.y_percent - a.y_percent)) * 100) / 100,
+              label: `${baseName} Pt ${i}`,
+              full_name: null,
+              node_type: "intersection",
+            });
+            chainNodeIds.push(ptId);
+          }
+          chainNodeIds.push(b.id);
+
+          const subEdgeIds: string[] = [];
+          for (let i = 0; i < steps; i++) {
+            const subId = crypto.randomUUID();
+            subEdgeIds.push(subId);
+            newEdges.push({
+              id: subId,
+              layout_id: layoutId,
+              from_node_id: chainNodeIds[i],
+              to_node_id: chainNodeIds[i + 1],
+              road_name: `${baseName} (Sec ${i + 1}/${steps})`,
+              status: edge.status,
+              is_safety_recommended: edge.is_safety_recommended,
+              reason: edge.reason,
+              updated_by_email: edge.updated_by_email || adminEmail,
+            });
+          }
+          replacedEdgeMap.set(edge.id, subEdgeIds);
+        }
+
+        if (replacedEdgeMap.size === 0) return;
+
+        const { error: nodeInsErr } = await supabase.from("map_nodes").insert(newNodes);
+        if (nodeInsErr) return;
+
+        const { error: edgeInsErr } = await supabase.from("road_edges").insert(newEdges);
+        if (edgeInsErr) return;
+
+        for (const rec of layoutRecs) {
+          const hasEdgeRef =
+            (rec.blocked_edge_id && replacedEdgeMap.has(rec.blocked_edge_id)) ||
+            rec.edge_ids.some((id) => replacedEdgeMap.has(id));
+          if (!hasEdgeRef) continue;
+          const updatedEdgeIds = rec.edge_ids.flatMap((id) => replacedEdgeMap.get(id) ?? [id]);
+          const updatedBlockedId = rec.blocked_edge_id
+            ? replacedEdgeMap.get(rec.blocked_edge_id)?.[0] ?? rec.blocked_edge_id
+            : null;
+          await supabase
+            .from("recommended_routes")
+            .update({ edge_ids: updatedEdgeIds, blocked_edge_id: updatedBlockedId })
+            .eq("id", rec.id);
+        }
+
+        await supabase
+          .from("road_edges")
+          .delete()
+          .in("id", Array.from(replacedEdgeMap.keys()));
+
+        await loadSupabaseData();
+      } catch {
+        // Non-blocking background upgrade
+      }
+    },
+    [loadSupabaseData]
+  );
+
   const syncSupabaseProfile = useCallback(async () => {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
@@ -758,10 +882,20 @@ export default function NairayahRoutesTrackerPage() {
       ) {
         autoSeedAttemptedRef.current = true;
         await seedDefaultLayoutToSupabase(activeProf.email);
+      } else if (
+        activeProf.role === "admin" &&
+        loadedLayouts.length > 0 &&
+        !autoSplitCorridorsAttemptedRef.current
+      ) {
+        autoSplitCorridorsAttemptedRef.current = true;
+        const currentActive = loadedLayouts.find((l) => l.is_active) ?? loadedLayouts[0];
+        if (currentActive) {
+          await subdivideUnsegmentedCorridorsInSupabase(currentActive.id, activeProf.email);
+        }
       }
     }
     setAuthChecked(true);
-  }, [loadSupabaseData, seedDefaultLayoutToSupabase]);
+  }, [loadSupabaseData, seedDefaultLayoutToSupabase, subdivideUnsegmentedCorridorsInSupabase]);
 
   // Initialize Supabase auth listener
   useEffect(() => {
