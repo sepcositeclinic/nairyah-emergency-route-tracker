@@ -515,9 +515,8 @@ function createEdgesForLayout(layoutId: string): RoadEdge[] {
 }
 
 /**
- * Ensures every road corridor between two junctions/endpoints has at least 2 segments
- * (and 3–4 segments for very long straight spans > 24 / > 36 normalized units),
- * while leaving corridors that are already split into 2+ segments untouched.
+ * Subdivides only very long straight road spans (> 12 normalized units)
+ * so Safety/Admin can close a specific portion without cluttering short blocks.
  */
 function buildDenseLayoutGraph(layoutId: string): {
   nodes: MapNode[];
@@ -527,12 +526,6 @@ function buildDenseLayoutGraph(layoutId: string): {
   const baseNodes = createNodesForLayout(layoutId);
   const baseEdges = createEdgesForLayout(layoutId);
   const nodeMap = new Map<string, MapNode>(baseNodes.map((n) => [n.id, n]));
-
-  const degreeMap = new Map<string, number>();
-  for (const edge of baseEdges) {
-    degreeMap.set(edge.from_node_id, (degreeMap.get(edge.from_node_id) ?? 0) + 1);
-    degreeMap.set(edge.to_node_id, (degreeMap.get(edge.to_node_id) ?? 0) + 1);
-  }
 
   const MAX_SEGMENT_LEN = 12.0;
   const denseNodes: MapNode[] = [...baseNodes];
@@ -549,13 +542,7 @@ function buildDenseLayoutGraph(layoutId: string): {
     }
 
     const dist = Math.hypot(b.x_percent - a.x_percent, b.y_percent - a.y_percent);
-    const degA = degreeMap.get(edge.from_node_id) ?? 0;
-    const degB = degreeMap.get(edge.to_node_id) ?? 0;
-    // Direct single-segment corridor between two junctions/endpoints: enforce minimum 2 segments.
-    // Corridors that already pass through a degree-2 midpoint keep their existing segmentation.
-    const isUnsegmentedCorridor = degA !== 2 && degB !== 2 && dist >= 0.5;
-    const minSteps = isUnsegmentedCorridor ? 2 : 1;
-    const steps = Math.max(minSteps, Math.ceil(dist / MAX_SEGMENT_LEN));
+    const steps = Math.max(1, Math.ceil(dist / MAX_SEGMENT_LEN));
 
     if (steps === 1) {
       denseEdges.push(edge);
