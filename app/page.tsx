@@ -402,6 +402,7 @@ export default function NairayahRoutesTrackerPage() {
   // Admin editor state
   const [editorTool, setEditorTool] = useState<EditorTool>("select");
   const [splitPartsCount, setSplitPartsCount] = useState<2 | 3 | 4>(2);
+  const [isRestoringRoads, setIsRestoringRoads] = useState(false);
   const [connectFromNodeId, setConnectFromNodeId] = useState<string | null>(
     null
   );
@@ -2225,6 +2226,142 @@ export default function NairayahRoutesTrackerPage() {
       showToast(`Deleted road: ${edge.road_name}`);
     }
   };
+
+  // Restore the active layout's road network back to the original clean master layout
+  const handleRestoreOriginalRoadNetwork = useCallback(async () => {
+    if (!activeLayout || !currentUser || currentUser.role !== "admin") return;
+    if (!window.confirm(t.restoreOriginalRoadsConfirm)) return;
+
+    const sourceNodes = DEMO_NODES.filter(
+      (n) => n.layout_id === DEMO_LAYOUT_ID_PDF
+    );
+    const sourceEdges = DEMO_EDGES.filter(
+      (e) => e.layout_id === DEMO_LAYOUT_ID_PDF
+    );
+
+    const nodeIdMap = new Map<string, string>();
+    const nowIso = new Date().toISOString();
+    const freshNodes: MapNode[] = sourceNodes.map((n) => {
+      const newId = crypto.randomUUID();
+      nodeIdMap.set(n.id, newId);
+      return {
+        id: newId,
+        layout_id: activeLayout.id,
+        x_percent: n.x_percent,
+        y_percent: n.y_percent,
+        label: n.label,
+        full_name: n.full_name ?? null,
+        node_type: n.node_type,
+      };
+    });
+
+    const freshEdges: RoadEdge[] = [];
+    for (const e of sourceEdges) {
+      const fromId = nodeIdMap.get(e.from_node_id);
+      const toId = nodeIdMap.get(e.to_node_id);
+      if (!fromId || !toId) continue;
+      freshEdges.push({
+        id: crypto.randomUUID(),
+        layout_id: activeLayout.id,
+        from_node_id: fromId,
+        to_node_id: toId,
+        road_name: e.road_name,
+        status: "open",
+        is_safety_recommended: false,
+        reason: null,
+        updated_by_email: currentUser.email,
+        updated_at: nowIso,
+      });
+    }
+
+    if (isDemoMode) {
+      pushUndo();
+      setAllNodes((prev) => [
+        ...prev.filter((n) => n.layout_id !== activeLayout.id),
+        ...freshNodes,
+      ]);
+      setAllEdges((prev) => [
+        ...prev.filter((e) => e.layout_id !== activeLayout.id),
+        ...freshEdges,
+      ]);
+      setSelectedEdgeId(null);
+      setSelectedZoneId(null);
+      showToast(
+        uiLang === "zh"
+          ? "已恢复 Nairyah-1 原始路网。"
+          : "Original Nairyah-1 road network restored."
+      );
+      return;
+    }
+
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    setIsRestoringRoads(true);
+    try {
+      const { error: delEdgesErr } = await supabase
+        .from("road_edges")
+        .delete()
+        .eq("layout_id", activeLayout.id);
+      if (delEdgesErr) {
+        showToast(`Could not reset roads: ${delEdgesErr.message}`);
+        return;
+      }
+      const { error: delNodesErr } = await supabase
+        .from("map_nodes")
+        .delete()
+        .eq("layout_id", activeLayout.id);
+      if (delNodesErr) {
+        showToast(`Could not reset nodes: ${delNodesErr.message}`);
+        return;
+      }
+
+      const { error: insNodesErr } = await supabase
+        .from("map_nodes")
+        .insert(freshNodes);
+      if (insNodesErr) {
+        showToast(`Could not restore nodes: ${insNodesErr.message}`);
+        return;
+      }
+
+      const { error: insEdgesErr } = await supabase.from("road_edges").insert(
+        freshEdges.map((e) => ({
+          id: e.id,
+          layout_id: e.layout_id,
+          from_node_id: e.from_node_id,
+          to_node_id: e.to_node_id,
+          road_name: e.road_name,
+          status: e.status,
+          is_safety_recommended: e.is_safety_recommended,
+          reason: e.reason,
+          updated_by_email: e.updated_by_email,
+        }))
+      );
+      if (insEdgesErr) {
+        showToast(`Could not restore roads: ${insEdgesErr.message}`);
+        return;
+      }
+
+      setSelectedEdgeId(null);
+      setSelectedZoneId(null);
+      await loadSupabaseData();
+      showToast(
+        uiLang === "zh"
+          ? "已将实时数据库恢复为原始路网！"
+          : "Live road network restored to original master layout!"
+      );
+    } finally {
+      setIsRestoringRoads(false);
+    }
+  }, [
+    activeLayout,
+    currentUser,
+    isDemoMode,
+    loadSupabaseData,
+    pushUndo,
+    showToast,
+    t.restoreOriginalRoadsConfirm,
+    uiLang,
+  ]);
 
   // Layout versioning & role management
   const handleActivateLayout = async (layoutId: string) => {
@@ -4057,6 +4194,22 @@ export default function NairayahRoutesTrackerPage() {
                     )}
                   </button>
                 </div>
+
+                <button
+                  type="button"
+                  disabled={isRestoringRoads}
+                  onClick={handleRestoreOriginalRoadNetwork}
+                  className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-50 border border-amber-400/45 text-amber-200 text-xs font-bold transition cursor-pointer"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${isRestoringRoads ? "animate-spin" : ""}`}
+                  />
+                  <span>
+                    {isRestoringRoads
+                      ? t.restoringRoads
+                      : t.restoreOriginalRoadsBtn}
+                  </span>
+                </button>
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">

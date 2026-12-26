@@ -1,4 +1,4 @@
-const CACHE_NAME = "nairayah-1-routes-v15";
+const CACHE_NAME = "nairayah-1-routes-v16";
 const NAVIGATION_TIMEOUT_MS = 4000;
 const PRECACHE_URLS = [
   "./",
