@@ -25,6 +25,7 @@ import {
   PlusCircle,
   RefreshCw,
   Route,
+  Scissors,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -400,6 +401,7 @@ export default function NairayahRoutesTrackerPage() {
 
   // Admin editor state
   const [editorTool, setEditorTool] = useState<EditorTool>("select");
+  const [splitPartsCount, setSplitPartsCount] = useState<2 | 3 | 4>(2);
   const [connectFromNodeId, setConnectFromNodeId] = useState<string | null>(
     null
   );
@@ -2080,6 +2082,137 @@ export default function NairayahRoutesTrackerPage() {
   };
 
   const handleEdgeClickAdmin = async (edge: RoadEdge) => {
+    if (editorTool === "split_road" && activeLayout && currentUser) {
+      const a = nodes.find((n) => n.id === edge.from_node_id);
+      const b = nodes.find((n) => n.id === edge.to_node_id);
+      if (!a || !b) return;
+
+      const parts = splitPartsCount;
+      const baseName = edge.road_name.replace(/\s*\(Sec\s+\d+\/\d+\)$/i, "");
+      const nowIso = new Date().toISOString();
+
+      const newNodes: MapNode[] = [];
+      const chainNodeIds: string[] = [a.id];
+      for (let i = 1; i < parts; i++) {
+        const frac = i / parts;
+        const ptId = crypto.randomUUID();
+        newNodes.push({
+          id: ptId,
+          layout_id: activeLayout.id,
+          x_percent:
+            Math.round((a.x_percent + frac * (b.x_percent - a.x_percent)) * 100) /
+            100,
+          y_percent:
+            Math.round((a.y_percent + frac * (b.y_percent - a.y_percent)) * 100) /
+            100,
+          label: `${baseName} Pt ${i}`,
+          full_name: null,
+          node_type: "intersection",
+        });
+        chainNodeIds.push(ptId);
+      }
+      chainNodeIds.push(b.id);
+
+      const newEdges: RoadEdge[] = [];
+      const newEdgeIds: string[] = [];
+      for (let i = 0; i < parts; i++) {
+        const subId = crypto.randomUUID();
+        newEdgeIds.push(subId);
+        newEdges.push({
+          ...edge,
+          id: subId,
+          from_node_id: chainNodeIds[i],
+          to_node_id: chainNodeIds[i + 1],
+          road_name: `${baseName} (Sec ${i + 1}/${parts})`,
+          updated_by_email: edge.updated_by_email || currentUser.email,
+          updated_at: nowIso,
+        });
+      }
+
+      pushUndo();
+      setAllNodes((prev) => [...prev, ...newNodes]);
+      setAllEdges((prev) => [
+        ...prev.filter((e) => e.id !== edge.id),
+        ...newEdges,
+      ]);
+      setAllRecommendedRoutes((prev) =>
+        prev.map((rec) => {
+          const touchesEdge =
+            rec.blocked_edge_id === edge.id || rec.edge_ids.includes(edge.id);
+          if (!touchesEdge) return rec;
+          return {
+            ...rec,
+            blocked_edge_id:
+              rec.blocked_edge_id === edge.id
+                ? newEdgeIds[0]
+                : rec.blocked_edge_id,
+            edge_ids: rec.edge_ids.flatMap((id) =>
+              id === edge.id ? newEdgeIds : [id]
+            ),
+          };
+        })
+      );
+
+      if (!isDemoMode) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          const { error: nodeErr } = await supabase
+            .from("map_nodes")
+            .insert(newNodes);
+          if (nodeErr) {
+            showToast(`Could not split road: ${nodeErr.message}`);
+            await loadSupabaseData();
+            return;
+          }
+          const { error: edgeErr } = await supabase
+            .from("road_edges")
+            .insert(
+              newEdges.map((ne) => ({
+                id: ne.id,
+                layout_id: ne.layout_id,
+                from_node_id: ne.from_node_id,
+                to_node_id: ne.to_node_id,
+                road_name: ne.road_name,
+                status: ne.status,
+                is_safety_recommended: ne.is_safety_recommended,
+                reason: ne.reason,
+                updated_by_email: ne.updated_by_email,
+              }))
+            );
+          if (edgeErr) {
+            showToast(`Could not split road: ${edgeErr.message}`);
+            await loadSupabaseData();
+            return;
+          }
+          for (const rec of allRecommendedRoutes) {
+            const touchesEdge =
+              rec.blocked_edge_id === edge.id || rec.edge_ids.includes(edge.id);
+            if (!touchesEdge) continue;
+            await supabase
+              .from("recommended_routes")
+              .update({
+                blocked_edge_id:
+                  rec.blocked_edge_id === edge.id
+                    ? newEdgeIds[0]
+                    : rec.blocked_edge_id,
+                edge_ids: rec.edge_ids.flatMap((id) =>
+                  id === edge.id ? newEdgeIds : [id]
+                ),
+              })
+              .eq("id", rec.id);
+          }
+          await supabase.from("road_edges").delete().eq("id", edge.id);
+        }
+      }
+
+      showToast(
+        uiLang === "zh"
+          ? `已将路段拆分为 ${parts} 段：${translateRoadName(baseName, uiLang)}`
+          : `Split ${baseName} into ${parts} sections`
+      );
+      return;
+    }
+
     if (editorTool === "delete") {
       pushUndo();
       setAllEdges((prev) => prev.filter((e) => e.id !== edge.id));
@@ -3970,6 +4103,11 @@ export default function NairayahRoutesTrackerPage() {
                           icon: <Activity className="w-3.5 h-3.5" />,
                         },
                         {
+                          id: "split_road",
+                          label: t.toolSplitRoad,
+                          icon: <Scissors className="w-3.5 h-3.5" />,
+                        },
+                        {
                           id: "delete",
                           label: t.toolDeleteItem,
                           icon: <Trash2 className="w-3.5 h-3.5" />,
@@ -3991,6 +4129,8 @@ export default function NairayahRoutesTrackerPage() {
                           editorTool === tool.id
                             ? tool.id === "delete"
                               ? "bg-red-600 border-red-400 text-white"
+                              : tool.id === "split_road"
+                              ? "bg-amber-500 border-amber-300 text-slate-950 font-bold"
                               : "bg-sky-600 border-sky-400 text-white"
                             : "bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-600"
                         }`}
@@ -4000,6 +4140,35 @@ export default function NairayahRoutesTrackerPage() {
                       </button>
                     ))}
                   </div>
+
+                  {editorTool === "split_road" && (
+                    <div className="rounded-xl bg-amber-500/10 border border-amber-400/40 p-2.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-amber-200">
+                          {t.splitPartsLabel}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          {([2, 3, 4] as const).map((cnt) => (
+                            <button
+                              key={cnt}
+                              type="button"
+                              onClick={() => setSplitPartsCount(cnt)}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
+                                splitPartsCount === cnt
+                                  ? "bg-amber-400 text-slate-950 shadow"
+                                  : "bg-slate-900 text-slate-300 border border-slate-700 hover:border-amber-400/60"
+                              }`}
+                            >
+                              {cnt} {t.partsUnit}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-amber-100/85 leading-snug">
+                        {t.splitRoadHint}
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {/* Editable Area / Location Names for Admin */}

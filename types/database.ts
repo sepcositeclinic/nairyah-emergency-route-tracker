@@ -21,6 +21,7 @@ export type EditorTool =
   | "add_zone"
   | "add_clinic"
   | "connect_road"
+  | "split_road"
   | "delete";
 
 export interface Profile {
