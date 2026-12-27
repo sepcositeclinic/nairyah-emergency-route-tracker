@@ -1,4 +1,4 @@
-const CACHE_NAME = "nairayah-1-routes-v16";
+const CACHE_NAME = "nairayah-1-routes-v17";
 const NAVIGATION_TIMEOUT_MS = 4000;
 const PRECACHE_URLS = [
   "./",
@@ -49,8 +49,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   const isNextStatic = url.pathname.includes("/_next/static/");
 
-  // Always bypass cache for Supabase, auth, and non-static Next.js paths
+  // Always bypass cache for cross-origin (Supabase/Google), auth, and non-static Next.js paths
   if (
+    url.origin !== self.location.origin ||
     url.hostname.includes("supabase.co") ||
     url.pathname.includes("/auth/") ||
     (url.pathname.includes("/_next/") && !isNextStatic)

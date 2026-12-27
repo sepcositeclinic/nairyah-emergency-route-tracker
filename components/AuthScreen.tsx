@@ -107,10 +107,24 @@ export default function AuthScreen({
     }
   };
 
-  const handleFormSubmit = async (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setFeedback(null);
-    const cleanEmail = email.trim().toLowerCase();
+
+    // Read live DOM FormData so 1-tap Google Password Manager / browser autofill
+    // always submits the exact filled credentials even before React onChange fires.
+    const formData = new FormData(e.currentTarget);
+    const rawEmail = String(formData.get("email") ?? email);
+    const rawPassword = String(formData.get("password") ?? password);
+    const rawFullName = String(formData.get("fullName") ?? fullName);
+
+    const cleanEmail = rawEmail.trim().toLowerCase();
+    const cleanPassword = rawPassword;
+    const cleanFullName = rawFullName.trim();
+
+    if (rawEmail !== email) setEmail(rawEmail);
+    if (rawPassword !== password) setPassword(rawPassword);
+    if (rawFullName !== fullName) setFullName(rawFullName);
     if (!cleanEmail) return;
 
     const department =
@@ -121,11 +135,11 @@ export default function AuthScreen({
     // Local / Demo Mode Self-Signup & Sign-In
     if (!supabaseReady) {
       if (authView === "signup") {
-        if (!fullName.trim()) {
+        if (!cleanFullName) {
           setFeedback({ type: "error", text: "Please enter your full name." });
           return;
         }
-        if (password.length < 6) {
+        if (cleanPassword.length < 6) {
           setFeedback({
             type: "error",
             text: "Password must be at least 6 characters.",
@@ -133,9 +147,9 @@ export default function AuthScreen({
           return;
         }
         const res = onLocalRegisterStaff({
-          fullName: fullName.trim(),
+          fullName: cleanFullName,
           email: cleanEmail,
-          password,
+          password: cleanPassword,
           requestedRole,
           department,
         });
@@ -144,7 +158,7 @@ export default function AuthScreen({
         }
         return;
       } else {
-        const res = onLocalSignInStaff(cleanEmail, password);
+        const res = onLocalSignInStaff(cleanEmail, cleanPassword);
         if (!res.ok) {
           setFeedback({ type: "error", text: res.error });
         }
@@ -156,56 +170,112 @@ export default function AuthScreen({
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
 
+    const isFetchError = (err: unknown) => {
+      const msg = err instanceof Error ? err.message : String(err ?? "");
+      return /failed to fetch|networkerror|load failed|network request failed/i.test(msg);
+    };
+
+    const runWithFetchRetry = async <T,>(fn: () => Promise<T>): Promise<T> => {
+      try {
+        return await fn();
+      } catch (firstErr) {
+        if (isFetchError(firstErr)) {
+          await new Promise((r) => setTimeout(r, 650));
+          return await fn();
+        }
+        throw firstErr;
+      }
+    };
+
     setKeepLoggedInPreference(keepLoggedIn);
     setLoading(true);
     try {
       if (authView === "signup") {
-        if (!fullName.trim()) {
-          throw new Error("Please enter your full name.");
+        if (!cleanFullName) {
+          throw new Error(
+            uiLang === "zh" ? "请输入您的姓名。" : "Please enter your full name."
+          );
         }
-        const { data, error } = await supabase.auth.signUp({
-          email: cleanEmail,
-          password,
-          options: {
-            emailRedirectTo: `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH || ""}/auth/callback/`,
-            data: {
-              full_name: fullName.trim(),
-              department,
-              requested_role: requestedRole,
+        const { data, error } = await runWithFetchRetry(async () => {
+          const res = await supabase.auth.signUp({
+            email: cleanEmail,
+            password: cleanPassword,
+            options: {
+              data: {
+                full_name: cleanFullName,
+                department,
+                requested_role: requestedRole,
+              },
             },
-          },
+          });
+          if (res.error && isFetchError(res.error)) throw res.error;
+          return res;
         });
         if (error) throw error;
 
         if (!data.session) {
-          setFeedback({
-            type: "success",
-            text: "Staff account created! Check your email to confirm, then wait for the Project Admin to approve your access.",
+          // Attempt immediate sign-in (works directly once Confirm Email is OFF in Supabase)
+          const { error: signInErr } = await supabase.auth.signInWithPassword({
+            email: cleanEmail,
+            password: cleanPassword,
           });
+          if (signInErr) {
+            setFeedback({
+              type: "success",
+              text:
+                uiLang === "zh"
+                  ? "员工账号已提交！请等待项目管理员审批，然后登录。"
+                  : "Staff account submitted! Once the Project Admin approves your account, sign in with your email and password.",
+            });
+          }
         }
       } else if (signInMethod === "magic") {
-        const { error } = await supabase.auth.signInWithOtp({
-          email: cleanEmail,
-          options: {
-            emailRedirectTo: `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH || ""}/auth/callback/`,
-          },
+        const { error } = await runWithFetchRetry(async () => {
+          const res = await supabase.auth.signInWithOtp({
+            email: cleanEmail,
+            options: {
+              emailRedirectTo: `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH || ""}/auth/callback/`,
+            },
+          });
+          if (res.error && isFetchError(res.error)) throw res.error;
+          return res;
         });
         if (error) throw error;
         setFeedback({
           type: "success",
-          text: "Check your email inbox for your one-tap sign-in link.",
+          text:
+            uiLang === "zh"
+              ? "请检查您的邮箱收件箱，点击一键登录链接。"
+              : "Check your email inbox for your one-tap sign-in link.",
         });
       } else {
-        const { error } = await supabase.auth.signInWithPassword({
-          email: cleanEmail,
-          password,
+        const { error } = await runWithFetchRetry(async () => {
+          const res = await supabase.auth.signInWithPassword({
+            email: cleanEmail,
+            password: cleanPassword,
+          });
+          if (res.error && isFetchError(res.error)) throw res.error;
+          return res;
         });
         if (error) throw error;
       }
     } catch (err) {
+      const rawMsg = err instanceof Error ? err.message : "Authentication failed.";
+      let friendlyMsg = rawMsg;
+      if (/email rate limit exceeded/i.test(rawMsg)) {
+        friendlyMsg =
+          uiLang === "zh"
+            ? "Supabase 邮件发送已达每小时上限。请在 Supabase 后台关闭 Confirm Email（无需邮箱验证），或直接使用上方的 Google 登录。"
+            : "Supabase email verification limit reached. Turn OFF 'Confirm email' in Supabase Dashboard (Authentication → Providers → Email), or use 'Continue with Google' above.";
+      } else if (isFetchError(err)) {
+        friendlyMsg =
+          uiLang === "zh"
+            ? "网络连接中断，无法连接服务器。请检查手机网络后重试。"
+            : "Connection interrupted — could not reach the server. Please check your internet connection and tap Sign In again.";
+      }
       setFeedback({
         type: "error",
-        text: err instanceof Error ? err.message : "Authentication failed.",
+        text: friendlyMsg,
       });
     } finally {
       setLoading(false);
@@ -387,11 +457,13 @@ export default function AuthScreen({
                     </label>
                     <input
                       type="text"
+                      name="fullName"
+                      autoComplete="name"
                       required
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder={t.fullNamePlaceholder}
-                      className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-red-500"
+                      className="auth-dark-input w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-red-500"
                     />
                   </div>
 
@@ -435,11 +507,13 @@ export default function AuthScreen({
                 </label>
                 <input
                   type="email"
+                  name="email"
+                  autoComplete="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={t.workEmailPlaceholder}
-                  className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-red-500"
+                  className="auth-dark-input w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-red-500"
                 />
               </div>
 
@@ -450,12 +524,18 @@ export default function AuthScreen({
                   </label>
                   <input
                     type="password"
+                    name="password"
+                    autoComplete={
+                      authView === "signup"
+                        ? "new-password"
+                        : "current-password"
+                    }
                     required
                     minLength={6}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={t.passwordPlaceholder}
-                    className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-red-500"
+                    className="auth-dark-input w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-red-500"
                   />
                 </div>
               )}

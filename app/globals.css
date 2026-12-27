@@ -184,6 +184,23 @@
   background: rgba(56, 189, 248, 0.65);
 }
 
+/* Prevent Chrome/Safari/Google Password Manager autofill from turning dark inputs white */
+input.auth-dark-input:-webkit-autofill,
+input.auth-dark-input:-webkit-autofill:hover,
+input.auth-dark-input:-webkit-autofill:focus,
+input.auth-dark-input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #020617 inset !important;
+  box-shadow: 0 0 0 1000px #020617 inset !important;
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff !important;
+  transition: background-color 99999s ease-in-out 0s;
+}
+
+input.auth-dark-input:autofill {
+  background-color: #020617 !important;
+  color: #ffffff !important;
+}
+
 /* =====================================================================
    PROMINENT GLOSSY ICON BADGES (BOTH LIGHT & DARK MODES)
    ===================================================================== */
