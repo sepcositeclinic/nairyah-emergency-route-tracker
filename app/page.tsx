@@ -658,7 +658,7 @@ export default function NairayahRoutesTrackerPage() {
               status: "open" as RoadStatus,
               is_safety_recommended: false,
               reason: null,
-              updated_by_email: adminEmail,
+              updated_by_email: null,
             };
           })
           .filter((row): row is NonNullable<typeof row> => row !== null);
@@ -1201,10 +1201,61 @@ export default function NairayahRoutesTrackerPage() {
     [nodes, selectedZoneId]
   );
 
+  const getActorName = useCallback((user: Profile | null): string => {
+    if (!user) return "Safety Team";
+    const trimmed = user.full_name?.trim();
+    return trimmed || user.email;
+  }, []);
+
+  const resolveActorName = useCallback(
+    (raw: string | null | undefined, fallback: string): string => {
+      if (!raw || !raw.trim()) return fallback;
+      const trimmed = raw.trim();
+      if (trimmed.includes("@")) {
+        const match = profiles.find(
+          (p) => p.email.toLowerCase() === trimmed.toLowerCase()
+        );
+        if (match?.full_name?.trim()) return match.full_name.trim();
+      }
+      return trimmed;
+    },
+    [profiles]
+  );
+
   const closedEdges = useMemo(
     () => edges.filter((e) => e.status === "closed"),
     [edges]
   );
+
+  const bulkSeededTimestamps = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const e of edges) {
+      if (e.status === "open" && e.updated_by_email && e.updated_at) {
+        const sec = e.updated_at.slice(0, 19);
+        counts.set(sec, (counts.get(sec) ?? 0) + 1);
+      }
+    }
+    const bulk = new Set<string>();
+    counts.forEach((c, sec) => {
+      if (c >= 10) bulk.add(sec);
+    });
+    return bulk;
+  }, [edges]);
+
+  const recentlyReopenedEdges = useMemo(() => {
+    return edges
+      .filter(
+        (e) =>
+          e.status === "open" &&
+          Boolean(e.updated_by_email) &&
+          !bulkSeededTimestamps.has((e.updated_at || "").slice(0, 19))
+      )
+      .sort(
+        (a, b) =>
+          new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
+      )
+      .slice(0, 5);
+  }, [edges, bulkSeededTimestamps]);
 
   // Unified Shortest Open Route (priority: Active Emergency Alarm -> Custom Go Anywhere -> Selected Site Point)
   const anyPointRoute = useMemo(() => {
@@ -1400,7 +1451,7 @@ export default function NairayahRoutesTrackerPage() {
       emergency_type: pendingEmergencyDraft.emergencyType,
       note: pendingEmergencyDraft.note.trim() || null,
       status: "active",
-      created_by_email: currentUser.email,
+      created_by_email: getActorName(currentUser),
       acknowledged_by_email: null,
       created_at: nowIso,
       updated_at: nowIso,
@@ -1449,7 +1500,7 @@ export default function NairayahRoutesTrackerPage() {
           ? {
               ...a,
               status: "acknowledged",
-              acknowledged_by_email: currentUser.email,
+              acknowledged_by_email: getActorName(currentUser),
               updated_at: updatedAt,
             }
           : a
@@ -1462,7 +1513,7 @@ export default function NairayahRoutesTrackerPage() {
           .from("emergency_alerts")
           .update({
             status: "acknowledged",
-            acknowledged_by_email: currentUser.email,
+            acknowledged_by_email: getActorName(currentUser),
             updated_at: updatedAt,
           })
           .eq("id", alertId);
@@ -1591,7 +1642,7 @@ export default function NairayahRoutesTrackerPage() {
       severity: pendingBlockDraft.severity,
       reason:
         pendingBlockDraft.reason.trim() || "Blocked due to active site work",
-      created_by_email: currentUser.email,
+      created_by_email: getActorName(currentUser),
       created_at: new Date().toISOString(),
     };
 
@@ -1606,11 +1657,12 @@ export default function NairayahRoutesTrackerPage() {
 
     setPendingBlockDraft(null);
     showToast(
-      `Roadblock placed on ${newPin.road_name} — routes updated live!`
+      `Roadblock placed on ${newPin.road_name} by ${newPin.created_by_email} — routes updated live!`
     );
   };
 
   const handleDeleteBlockPin = async (pinId: string) => {
+    const actor = getActorName(currentUser);
     setAllBlockPins((prev) => prev.filter((p) => p.id !== pinId));
     if (!isDemoMode) {
       const supabase = getSupabaseBrowserClient();
@@ -1618,7 +1670,7 @@ export default function NairayahRoutesTrackerPage() {
         await supabase.from("road_block_pins").delete().eq("id", pinId);
       }
     }
-    showToast("Roadblock cleared — road reopened!");
+    showToast(`Roadblock cleared — road reopened by ${actor}!`);
   };
 
   const handleToggleDrawAltRoute = () => {
@@ -1660,7 +1712,7 @@ export default function NairayahRoutesTrackerPage() {
       note:
         draftCustomAltNote.trim() ||
         "Custom alternative route drawn for ambulance & site access",
-      created_by_email: currentUser.email,
+      created_by_email: getActorName(currentUser),
       updated_at: new Date().toISOString(),
     };
 
@@ -1694,6 +1746,7 @@ export default function NairayahRoutesTrackerPage() {
   const handleSaveEdgeStatus = async () => {
     if (!selectedEdge || !currentUser) return;
     const updatedAt = new Date().toISOString();
+    const actorName = getActorName(currentUser);
     const cleanedReason =
       edgeStatusDraft === "open" ? null : edgeReasonDraft.trim() || null;
 
@@ -1704,7 +1757,7 @@ export default function NairayahRoutesTrackerPage() {
               ...e,
               status: edgeStatusDraft,
               reason: cleanedReason,
-              updated_by_email: currentUser.email,
+              updated_by_email: actorName,
               updated_at: updatedAt,
             }
           : e
@@ -1719,7 +1772,7 @@ export default function NairayahRoutesTrackerPage() {
           .update({
             status: edgeStatusDraft,
             reason: cleanedReason,
-            updated_by_email: currentUser.email,
+            updated_by_email: actorName,
             updated_at: updatedAt,
           })
           .eq("id", selectedEdge.id);
@@ -1729,12 +1782,15 @@ export default function NairayahRoutesTrackerPage() {
     if (edgeStatusDraft === "closed") {
       setJustClosedEdgeId(selectedEdge.id);
       showToast(
-        `${selectedEdge.road_name} marked CLOSED — you can now add an alternate route.`
+        `${selectedEdge.road_name} marked CLOSED by ${actorName} — you can now add an alternate route.`
       );
+    } else if (edgeStatusDraft === "open") {
+      setJustClosedEdgeId(null);
+      showToast(`${selectedEdge.road_name} REOPENED by ${actorName}.`);
     } else {
       setJustClosedEdgeId(null);
       showToast(
-        `${selectedEdge.road_name} updated to ${edgeStatusDraft.toUpperCase()}.`
+        `${selectedEdge.road_name} set to CAUTION by ${actorName}.`
       );
     }
   };
@@ -1752,6 +1808,7 @@ export default function NairayahRoutesTrackerPage() {
 
     const connectedSet = new Set(connectedEdgeIds);
     const updatedAt = new Date().toISOString();
+    const actorName = getActorName(currentUser);
     const cleanedReason =
       status === "open"
         ? null
@@ -1764,7 +1821,7 @@ export default function NairayahRoutesTrackerPage() {
               ...e,
               status,
               reason: cleanedReason,
-              updated_by_email: currentUser.email,
+              updated_by_email: actorName,
               updated_at: updatedAt,
             }
           : e
@@ -1779,7 +1836,7 @@ export default function NairayahRoutesTrackerPage() {
           .update({
             status,
             reason: cleanedReason,
-            updated_by_email: currentUser.email,
+            updated_by_email: actorName,
             updated_at: updatedAt,
           })
           .in("id", connectedEdgeIds);
@@ -1788,10 +1845,10 @@ export default function NairayahRoutesTrackerPage() {
 
     showToast(
       status === "closed"
-        ? `${node.label} marked CLOSED (${connectedEdgeIds.length} connected roads blocked).`
+        ? `${node.label} marked CLOSED by ${actorName} (${connectedEdgeIds.length} connected roads blocked).`
         : status === "caution"
-        ? `${node.label} set to CAUTION.`
-        : `${node.label} REOPENED.`
+        ? `${node.label} set to CAUTION by ${actorName}.`
+        : `${node.label} REOPENED by ${actorName}.`
     );
   };
 
@@ -1826,7 +1883,7 @@ export default function NairayahRoutesTrackerPage() {
       note:
         draftAltNote.trim() ||
         "Safety-approved alternate corridor for emergency vehicles",
-      created_by_email: currentUser.email,
+      created_by_email: getActorName(currentUser),
       updated_at: new Date().toISOString(),
     };
 
@@ -2269,7 +2326,7 @@ export default function NairayahRoutesTrackerPage() {
         status: "open",
         is_safety_recommended: false,
         reason: null,
-        updated_by_email: currentUser.email,
+        updated_by_email: null,
         updated_at: nowIso,
       });
     }
@@ -3035,7 +3092,7 @@ export default function NairayahRoutesTrackerPage() {
                   )}
                   <p className="text-[11px] text-slate-300 flex items-center gap-1.5 pt-1">
                     <Clock className="w-3.5 h-3.5 text-amber-300" />
-                    {t.reportedBy} {primaryUnacknowledgedAlert.created_by_email} {t.atTime}{" "}
+                    {t.reportedBy} {resolveActorName(primaryUnacknowledgedAlert.created_by_email, t.safety)} {t.atTime}{" "}
                     {new Date(
                       primaryUnacknowledgedAlert.created_at
                     ).toLocaleTimeString([], {
@@ -3117,13 +3174,13 @@ export default function NairayahRoutesTrackerPage() {
               </p>
               <p className="text-[11px] text-rose-100 truncate">
                 {activeEmergency.note ? `${activeEmergency.note} • ` : ""}
-                {t.reportedBy} {activeEmergency.created_by_email} {t.atTime}{" "}
+                {t.reportedBy} {resolveActorName(activeEmergency.created_by_email, t.safety)} {t.atTime}{" "}
                 {new Date(activeEmergency.created_at).toLocaleTimeString([], {
                   hour: "2-digit",
                   minute: "2-digit",
                 })}
                 {activeEmergency.status === "acknowledged"
-                  ? ` • ${t.acknowledgedBy} ${activeEmergency.acknowledged_by_email} ${t.sirenStopped}`
+                  ? ` • ${t.acknowledgedBy} ${resolveActorName(activeEmergency.acknowledged_by_email, t.safety)} ${t.sirenStopped}`
                   : ` • ${t.autoMappedSilenceHint}`}
               </p>
             </div>
@@ -3617,7 +3674,7 @@ export default function NairayahRoutesTrackerPage() {
                             <span className="truncate">
                               {safetyRoute.route.title ||
                                 t.recommendedAltFallback}{" "}
-                              ({safetyRoute.route.created_by_email})
+                              ({resolveActorName(safetyRoute.route.created_by_email, t.safety)})
                             </span>
                           </div>
                           {safetyRoute.route.note && (
@@ -3712,7 +3769,7 @@ export default function NairayahRoutesTrackerPage() {
                             {pin.severity === "closed"
                               ? t.fullBlock
                               : t.cautionUpper}{" "}
-                            • {t.byLabel} {pin.created_by_email}
+                            • {t.byLabel} {resolveActorName(pin.created_by_email, t.safety)}
                           </p>
                         </div>
                         <button
@@ -3775,7 +3832,7 @@ export default function NairayahRoutesTrackerPage() {
                               {isDrawn
                                 ? `${rec.waypoints?.length ?? 0} ${t.waypointsLabel}`
                                 : `${rec.edge_ids.length} ${t.roadSectionsLabel}`}{" "}
-                              • {t.byLabel} {rec.created_by_email}
+                              • {t.byLabel} {resolveActorName(rec.created_by_email, t.safety)}
                             </p>
                           </div>
                           <button
@@ -3817,7 +3874,11 @@ export default function NairayahRoutesTrackerPage() {
                             : t.blockedBySafety}
                         </p>
                         <p className="text-[10px] text-slate-400">
-                          {t.byLabel} {edge.updated_by_email || t.safety} •{" "}
+                          {t.closedBy}{" "}
+                          <span className="font-semibold text-slate-200">
+                            {resolveActorName(edge.updated_by_email, t.safety)}
+                          </span>{" "}
+                          •{" "}
                           {new Date(edge.updated_at).toLocaleTimeString([], {
                             hour: "2-digit",
                             minute: "2-digit",
@@ -3827,6 +3888,37 @@ export default function NairayahRoutesTrackerPage() {
                     ))
                   )}
                 </div>
+
+                {/* Recently Reopened Road Segments */}
+                {recentlyReopenedEdges.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      {t.recentlyReopenedRoads} ({recentlyReopenedEdges.length})
+                    </p>
+                    {recentlyReopenedEdges.map((edge) => (
+                      <div
+                        key={edge.id}
+                        className="rounded-xl bg-emerald-950/30 border border-emerald-500/30 p-2.5 space-y-0.5"
+                      >
+                        <p className="text-xs font-bold text-emerald-200 truncate">
+                          {translateRoadName(edge.road_name, uiLang)}
+                        </p>
+                        <p className="text-[10px] text-slate-400">
+                          {t.reopenedBy}{" "}
+                          <span className="font-semibold text-emerald-100">
+                            {resolveActorName(edge.updated_by_email, t.safety)}
+                          </span>{" "}
+                          •{" "}
+                          {new Date(edge.updated_at).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </>
             )}
 
@@ -4017,6 +4109,25 @@ export default function NairayahRoutesTrackerPage() {
                       </button>
                     </div>
 
+                    {selectedEdge.updated_by_email &&
+                      !(selectedEdge.status === "open" && bulkSeededTimestamps.has((selectedEdge.updated_at || "").slice(0, 19))) && (
+                        <p className="text-[11px] text-slate-400 -mt-1.5">
+                          {selectedEdge.status === "closed"
+                            ? t.closedBy
+                            : selectedEdge.status === "caution"
+                            ? t.cautionBy
+                            : t.reopenedBy}{" "}
+                          <span className="font-semibold text-slate-200">
+                            {resolveActorName(selectedEdge.updated_by_email, t.safety)}
+                          </span>{" "}
+                          •{" "}
+                          {new Date(selectedEdge.updated_at).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </p>
+                      )}
+
                     <div className="grid grid-cols-3 gap-1.5">
                       {(
                         [
@@ -4110,9 +4221,22 @@ export default function NairayahRoutesTrackerPage() {
                             : "bg-slate-950/60 border-slate-800 text-slate-200 hover:border-slate-600"
                         }`}
                       >
-                        <span className="truncate font-medium">
-                          {translateRoadName(edge.road_name, uiLang)}
-                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium">
+                            {translateRoadName(edge.road_name, uiLang)}
+                          </p>
+                          {edge.updated_by_email &&
+                            !(edge.status === "open" && bulkSeededTimestamps.has((edge.updated_at || "").slice(0, 19))) && (
+                              <p className="text-[10px] text-slate-400 truncate">
+                                {edge.status === "closed"
+                                  ? t.closedBy
+                                  : edge.status === "caution"
+                                  ? t.cautionBy
+                                  : t.reopenedBy}{" "}
+                                {resolveActorName(edge.updated_by_email, t.safety)}
+                              </p>
+                            )}
+                        </div>
                         <span
                           className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 ${
                             edge.status === "closed"
@@ -4528,6 +4652,7 @@ export default function NairayahRoutesTrackerPage() {
               onToggleFullscreen={handleToggleFullscreen}
               onOpenMobileMenu={() => setMobilePanelOpen(true)}
               uiLang={uiLang}
+              resolveActorName={resolveActorName}
             />
           ) : (
             <div className="h-full flex flex-col items-center justify-center p-6 text-center space-y-3">

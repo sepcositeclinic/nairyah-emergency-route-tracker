@@ -116,6 +116,7 @@ interface SiteMapProps {
   onToggleFullscreen?: () => void;
   onOpenMobileMenu?: () => void;
   uiLang?: UiLang;
+  resolveActorName?: (raw: string | null | undefined, fallback: string) => string;
 }
 
 export default function SiteMap({
@@ -171,8 +172,11 @@ export default function SiteMap({
   onToggleFullscreen,
   onOpenMobileMenu,
   uiLang = "en",
+  resolveActorName,
 }: SiteMapProps) {
   const t = UI_STRINGS[uiLang];
+  const formatActor = (raw: string | null | undefined, fallback: string) =>
+    resolveActorName ? resolveActorName(raw, fallback) : raw?.trim() || fallback;
   const [vbHeight, setVbHeight] = useState<number>(566);
   const [showAllLabels, setShowAllLabels] = useState<boolean>(false);
   const [clickedNodeId, setClickedNodeId] = useState<string | null>(null);
@@ -397,7 +401,11 @@ export default function SiteMap({
       }
       return;
     }
-    if (edge.status === "closed" || edge.status === "caution") {
+    if (
+      edge.status === "closed" ||
+      edge.status === "caution" ||
+      Boolean(edge.updated_by_email)
+    ) {
       clearPopovers();
       setInspectedClosedEdge(edge);
     }
@@ -798,7 +806,7 @@ export default function SiteMap({
                 <p className="text-[11px] text-rose-200/80">
                   {t.triggeredBy}{" "}
                   <span className="font-semibold text-white">
-                    {inspectedEmergency.created_by_email}
+                    {formatActor(inspectedEmergency.created_by_email, t.safetyTeamFallback)}
                   </span>{" "}
                   •{" "}
                   {new Date(inspectedEmergency.created_at).toLocaleTimeString(
@@ -848,26 +856,40 @@ export default function SiteMap({
 
             {/* Closed Road Detail Popover */}
             {inspectedClosedEdge && (
-              <div className="absolute top-14 left-2 right-14 sm:top-16 sm:left-3 sm:right-auto sm:max-w-sm max-h-[calc(100dvh-70px)] overflow-y-auto z-30 rounded-2xl bg-slate-900/95 border border-red-500/50 p-3 shadow-2xl backdrop-blur">
+              <div
+                className={`absolute top-14 left-2 right-14 sm:top-16 sm:left-3 sm:right-auto sm:max-w-sm max-h-[calc(100dvh-70px)] overflow-y-auto z-30 rounded-2xl bg-slate-900/95 border p-3 shadow-2xl backdrop-blur ${
+                  inspectedClosedEdge.status === "closed"
+                    ? "border-red-500/50"
+                    : inspectedClosedEdge.status === "caution"
+                    ? "border-amber-500/50"
+                    : "border-emerald-500/50"
+                }`}
+              >
                 <div className="flex items-start justify-between gap-2">
                   <div className="space-y-0.5">
                     <span
                       className={`inline-block text-[10px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded ${
                         inspectedClosedEdge.status === "closed"
                           ? "bg-red-600/30 text-red-200 border border-red-500/50"
-                          : "bg-amber-500/20 text-amber-200 border border-amber-500/50"
+                          : inspectedClosedEdge.status === "caution"
+                          ? "bg-amber-500/20 text-amber-200 border border-amber-500/50"
+                          : "bg-emerald-600/25 text-emerald-200 border border-emerald-500/50"
                       }`}
                     >
                       {inspectedClosedEdge.status === "closed"
                         ? t.roadSegmentClosure
-                        : t.roadSegmentCaution}
+                        : inspectedClosedEdge.status === "caution"
+                        ? t.roadSegmentCaution
+                        : t.roadSegmentReopened}
                     </span>
                     <div className="flex items-center gap-2 pt-0.5">
                       <AlertTriangle
                         className={`w-4 h-4 shrink-0 ${
                           inspectedClosedEdge.status === "closed"
                             ? "text-red-400"
-                            : "text-amber-400"
+                            : inspectedClosedEdge.status === "caution"
+                            ? "text-amber-400"
+                            : "text-emerald-400"
                         }`}
                       />
                       <span className="text-xs font-bold uppercase tracking-wider text-white">
@@ -883,15 +905,24 @@ export default function SiteMap({
                     <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <p className="text-xs text-slate-200 mt-1.5">
-                  {inspectedClosedEdge.reason
-                    ? translatePresetText(inspectedClosedEdge.reason, uiLang)
-                    : t.noReasonSpecified}
-                </p>
+                {inspectedClosedEdge.status !== "open" && (
+                  <p className="text-xs text-slate-200 mt-1.5">
+                    {inspectedClosedEdge.reason
+                      ? translatePresetText(inspectedClosedEdge.reason, uiLang)
+                      : t.noReasonSpecified}
+                  </p>
+                )}
                 <p className="text-[11px] text-slate-400 mt-2">
-                  {t.updatedBy}{" "}
-                  <span className="text-slate-200 font-medium">
-                    {inspectedClosedEdge.updated_by_email || t.safetyTeamFallback}
+                  {inspectedClosedEdge.status === "closed"
+                    ? t.closedBy
+                    : inspectedClosedEdge.status === "caution"
+                    ? t.cautionBy
+                    : t.reopenedBy}{" "}
+                  <span className="text-slate-200 font-semibold">
+                    {formatActor(
+                      inspectedClosedEdge.updated_by_email,
+                      t.safetyTeamFallback
+                    )}
                   </span>{" "}
                   •{" "}
                   {new Date(inspectedClosedEdge.updated_at).toLocaleTimeString(
@@ -904,13 +935,21 @@ export default function SiteMap({
 
             {/* Main Junction Closure / Reopen Popover */}
             {inspectedJunction && (() => {
-              const connectedCount = edges.filter(
+              const connectedEdges = edges.filter(
                 (e) =>
                   e.from_node_id === inspectedJunction.id ||
                   e.to_node_id === inspectedJunction.id
-              ).length;
+              );
+              const connectedCount = connectedEdges.length;
               const isJctClosed = closedJunctionIds.has(inspectedJunction.id);
               const isJctCaution = cautionJunctionIds.has(inspectedJunction.id);
+              const latestConnectedEdge = [...connectedEdges]
+                .filter((e) => Boolean(e.updated_by_email))
+                .sort(
+                  (a, b) =>
+                    new Date(b.updated_at).getTime() -
+                    new Date(a.updated_at).getTime()
+                )[0];
               return (
                 <div className="absolute top-14 left-2 right-14 sm:top-16 sm:left-3 sm:right-auto sm:w-80 max-h-[calc(100dvh-70px)] overflow-y-auto z-30 rounded-2xl bg-slate-900/95 border border-purple-400/70 p-3 shadow-2xl backdrop-blur space-y-2">
                   <div className="flex items-start justify-between gap-2">
@@ -951,6 +990,39 @@ export default function SiteMap({
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
+
+                  {latestConnectedEdge && (
+                    <div
+                      className={`rounded-xl px-2.5 py-1.5 text-[11px] border ${
+                        isJctClosed
+                          ? "bg-red-950/45 border-red-500/40 text-red-200"
+                          : isJctCaution
+                          ? "bg-amber-950/45 border-amber-500/40 text-amber-200"
+                          : "bg-emerald-950/45 border-emerald-500/40 text-emerald-200"
+                      }`}
+                    >
+                      <span className="opacity-85">
+                        {isJctClosed
+                          ? t.closedBy
+                          : isJctCaution
+                          ? t.cautionBy
+                          : t.reopenedBy}
+                      </span>{" "}
+                      <span className="font-bold text-white">
+                        {formatActor(
+                          latestConnectedEdge.updated_by_email,
+                          t.safetyTeamFallback
+                        )}
+                      </span>{" "}
+                      •{" "}
+                      {new Date(
+                        latestConnectedEdge.updated_at
+                      ).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </div>
+                  )}
 
                   <input
                     type="text"
@@ -1040,8 +1112,8 @@ export default function SiteMap({
                 </div>
                 <p className="text-[11px] text-slate-400">
                   {t.placedBy}{" "}
-                  <span className="text-slate-200 font-medium">
-                    {inspectedPin.created_by_email}
+                  <span className="text-slate-200 font-semibold">
+                    {formatActor(inspectedPin.created_by_email, t.safetyTeamFallback)}
                   </span>{" "}
                   •{" "}
                   {new Date(inspectedPin.created_at).toLocaleTimeString([], {
@@ -1107,8 +1179,8 @@ export default function SiteMap({
                   )}
                 <p className="text-[11px] text-slate-400">
                   {t.addedBy}{" "}
-                  <span className="text-slate-200 font-medium">
-                    {inspectedAltRoute.created_by_email}
+                  <span className="text-slate-200 font-semibold">
+                    {formatActor(inspectedAltRoute.created_by_email, t.safetyTeamFallback)}
                   </span>
                 </p>
                 <button
