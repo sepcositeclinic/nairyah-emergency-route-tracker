@@ -161,6 +161,108 @@ function collectPinAffectedEdges(
 }
 
 /**
+ * Builds virtual nodes and road edges from Safety-drawn alternative routes
+ * (`waypoints`) so Dijkstra / automatic navigation can actually drive through them.
+ */
+function buildAltRouteAugmentation(
+  nodes: MapNode[],
+  edges: RoadEdge[],
+  customAltRoutes: RecommendedRoute[],
+  layoutIdFallback = ""
+): { augNodes: MapNode[]; augEdges: RoadEdge[]; virtualEdgeIds: Set<string>; virtualNodeMap: Map<string, RoutePoint> } {
+  const virtualEdgeIds = new Set<string>();
+  const virtualNodeMap = new Map<string, RoutePoint>();
+  const waypointRoutes = customAltRoutes.filter(
+    (r) => Array.isArray(r.waypoints) && r.waypoints.length >= 2
+  );
+  if (waypointRoutes.length === 0 || nodes.length === 0) {
+    return { augNodes: nodes, augEdges: edges, virtualEdgeIds, virtualNodeMap };
+  }
+
+  const augNodes: MapNode[] = [...nodes];
+  const augEdges: RoadEdge[] = [...edges];
+  const SNAP_RADIUS = 7.5;
+
+  const findNearestNode = (pt: RoutePoint): MapNode | null => {
+    let best: MapNode | null = null;
+    let bestD = Infinity;
+    for (const n of nodes) {
+      const d = Math.hypot(pt.x - n.x_percent, pt.y - n.y_percent);
+      if (d <= SNAP_RADIUS && d < bestD) {
+        best = n;
+        bestD = d;
+      }
+    }
+    return best;
+  };
+
+  for (const rec of waypointRoutes) {
+    const pts = rec.waypoints!;
+    const routeLabel = rec.title?.trim() || "Alt Bypass Route";
+    const layoutId = rec.layout_id || layoutIdFallback;
+    let prevNodeId: string | null = null;
+
+    for (let i = 0; i < pts.length; i++) {
+      const pt = pts[i];
+      const vId = `__alt_${rec.id}_${i}`;
+      augNodes.push({
+        id: vId,
+        layout_id: layoutId,
+        x_percent: pt.x,
+        y_percent: pt.y,
+        label: routeLabel,
+        node_type: "intersection",
+      });
+      virtualNodeMap.set(vId, pt);
+
+      if (prevNodeId) {
+        const segId = `__alt_e_${rec.id}_${i}`;
+        virtualEdgeIds.add(segId);
+        augEdges.push({
+          id: segId,
+          layout_id: layoutId,
+          from_node_id: prevNodeId,
+          to_node_id: vId,
+          road_name: routeLabel,
+          status: "open",
+          is_safety_recommended: true,
+          reason: null,
+          updated_by_email: null,
+          updated_at: rec.updated_at,
+        });
+      }
+
+      // Snap endpoints (and any waypoint very close to an existing road node) to the road network
+      const isEndpoint = i === 0 || i === pts.length - 1;
+      const near = findNearestNode(pt);
+      if (near) {
+        const distToNear = Math.hypot(pt.x - near.x_percent, pt.y - near.y_percent);
+        if (isEndpoint || distToNear <= 3.0) {
+          const linkId = `__alt_link_${rec.id}_${i}`;
+          virtualEdgeIds.add(linkId);
+          augEdges.push({
+            id: linkId,
+            layout_id: layoutId,
+            from_node_id: near.id,
+            to_node_id: vId,
+            road_name: routeLabel,
+            status: "open",
+            is_safety_recommended: true,
+            reason: null,
+            updated_by_email: null,
+            updated_at: rec.updated_at,
+          });
+        }
+      }
+
+      prevNodeId = vId;
+    }
+  }
+
+  return { augNodes, augEdges, virtualEdgeIds, virtualNodeMap };
+}
+
+/**
  * Client-side Dijkstra shortest-path algorithm weighted by Euclidean distance.
  * Excludes all `closed` edges (and edges blocked by an active `closed` RoadBlockPin)
  * and applies a mild penalty to `caution` edges or `caution` RoadBlockPins.
@@ -170,8 +272,14 @@ export function findShortestOpenRoute(
   edges: RoadEdge[],
   originNodeId: string,
   targetNodeId: string,
-  options?: { preferSafetyRecommended?: boolean; blockPins?: RoadBlockPin[] }
-): ComputedRoute {
+  options?: {
+    preferSafetyRecommended?: boolean;
+    blockPins?: RoadBlockPin[];
+    customAltRoutes?: RecommendedRoute[];
+  }
+): ComputedRoute & {
+  customRouteSegments?: Array<{ from: RoutePoint; to: RoutePoint; label: string }>;
+} {
   if (originNodeId === targetNodeId) {
     return {
       found: true,
@@ -183,7 +291,12 @@ export function findShortestOpenRoute(
     };
   }
 
-  const nodeMap = new Map<string, MapNode>(nodes.map((n) => [n.id, n]));
+  const { augNodes, augEdges, virtualEdgeIds } = buildAltRouteAugmentation(
+    nodes,
+    edges,
+    options?.customAltRoutes ?? []
+  );
+  const nodeMap = new Map<string, MapNode>(augNodes.map((n) => [n.id, n]));
   if (!nodeMap.has(originNodeId) || !nodeMap.has(targetNodeId)) {
     return {
       found: false,
@@ -213,17 +326,19 @@ export function findShortestOpenRoute(
     }>
   >();
 
-  for (const node of nodes) {
+  for (const node of augNodes) {
     adjacency.set(node.id, []);
   }
 
-  for (const edge of edges) {
+  for (const edge of augEdges) {
     if (edge.status === "closed" || pinClosedEdgeIds.has(edge.id)) continue;
     const rawDist = Math.max(edgeDistance(edge, nodeMap), 0.01);
     const isCaution =
       edge.status === "caution" || pinCautionEdgeIds.has(edge.id);
     let weight = isCaution ? rawDist * CAUTION_WEIGHT_MULTIPLIER : rawDist;
-    if (options?.preferSafetyRecommended && edge.is_safety_recommended) {
+    if (virtualEdgeIds.has(edge.id)) {
+      weight *= 0.82;
+    } else if (options?.preferSafetyRecommended && edge.is_safety_recommended) {
       weight *= 0.85;
     }
 
@@ -295,6 +410,7 @@ export function findShortestOpenRoute(
   const nodeIds: string[] = [];
   const edgeIds: string[] = [];
   const roadNames: string[] = [];
+  const customRouteSegments: Array<{ from: RoutePoint; to: RoutePoint; label: string }> = [];
   let hasCaution = false;
   let totalDistance = 0;
 
@@ -303,7 +419,19 @@ export function findShortestOpenRoute(
     nodeIds.unshift(cursor);
     const entry = prevEdge.get(cursor);
     if (entry) {
-      edgeIds.unshift(entry.edge.id);
+      if (virtualEdgeIds.has(entry.edge.id)) {
+        const fromNode = nodeMap.get(entry.edge.from_node_id);
+        const toNode = nodeMap.get(entry.edge.to_node_id);
+        if (fromNode && toNode) {
+          customRouteSegments.unshift({
+            from: { x: fromNode.x_percent, y: fromNode.y_percent },
+            to: { x: toNode.x_percent, y: toNode.y_percent },
+            label: entry.edge.road_name,
+          });
+        }
+      } else {
+        edgeIds.unshift(entry.edge.id);
+      }
       roadNames.unshift(entry.edge.road_name);
       if (entry.isCaution) hasCaution = true;
       totalDistance += edgeDistance(entry.edge, nodeMap);
@@ -318,6 +446,7 @@ export function findShortestOpenRoute(
     totalDistance,
     hasCaution,
     roadNames,
+    customRouteSegments: customRouteSegments.length > 0 ? customRouteSegments : undefined,
   };
 }
 
@@ -432,7 +561,7 @@ export function findRouteToAnyPoint(
   targetX: number,
   targetY: number,
   targetLabel: string,
-  options?: { blockPins?: RoadBlockPin[] }
+  options?: { blockPins?: RoadBlockPin[]; customAltRoutes?: RecommendedRoute[] }
 ): import("@/types/database").AnyPointRoute {
   const empty: import("@/types/database").AnyPointRoute = {
     found: false,
@@ -448,7 +577,12 @@ export function findRouteToAnyPoint(
     hasCaution: false,
   };
 
-  const nodeMap = new Map<string, MapNode>(nodes.map((n) => [n.id, n]));
+  const { augNodes, augEdges, virtualEdgeIds } = buildAltRouteAugmentation(
+    nodes,
+    edges,
+    options?.customAltRoutes ?? []
+  );
+  const nodeMap = new Map<string, MapNode>(augNodes.map((n) => [n.id, n]));
   const origin = nodeMap.get(originNodeId);
   if (!origin) return empty;
 
@@ -468,16 +602,19 @@ export function findRouteToAnyPoint(
       isCaution: boolean;
     }>
   >();
-  for (const node of nodes) adjacency.set(node.id, []);
+  for (const node of augNodes) adjacency.set(node.id, []);
 
   const openEdges: RoadEdge[] = [];
-  for (const edge of edges) {
+  for (const edge of augEdges) {
     if (edge.status === "closed" || pinClosedEdgeIds.has(edge.id)) continue;
     openEdges.push(edge);
     const rawDist = Math.max(edgeDistance(edge, nodeMap), 0.01);
     const isCaution =
       edge.status === "caution" || pinCautionEdgeIds.has(edge.id);
-    const weight = isCaution ? rawDist * CAUTION_WEIGHT_MULTIPLIER : rawDist;
+    let weight = isCaution ? rawDist * CAUTION_WEIGHT_MULTIPLIER : rawDist;
+    if (virtualEdgeIds.has(edge.id)) {
+      weight *= 0.82;
+    }
 
     adjacency.get(edge.from_node_id)?.push({
       neighborId: edge.to_node_id,
@@ -537,18 +674,31 @@ export function findRouteToAnyPoint(
   const reconstruct = (nodeId: string) => {
     const edgeIds: string[] = [];
     const roadNames: string[] = [];
+    const customRouteSegments: Array<{ from: RoutePoint; to: RoutePoint; label: string }> = [];
     let hasCaution = false;
     let cursor: string | undefined = nodeId;
     while (cursor) {
       const entry = prevEdge.get(cursor);
       if (entry) {
-        edgeIds.unshift(entry.edge.id);
+        if (virtualEdgeIds.has(entry.edge.id)) {
+          const fromNode = nodeMap.get(entry.edge.from_node_id);
+          const toNode = nodeMap.get(entry.edge.to_node_id);
+          if (fromNode && toNode) {
+            customRouteSegments.unshift({
+              from: { x: fromNode.x_percent, y: fromNode.y_percent },
+              to: { x: toNode.x_percent, y: toNode.y_percent },
+              label: entry.edge.road_name,
+            });
+          }
+        } else {
+          edgeIds.unshift(entry.edge.id);
+        }
         roadNames.unshift(entry.edge.road_name);
         if (entry.isCaution) hasCaution = true;
       }
       cursor = prevNode.get(cursor);
     }
-    return { edgeIds, roadNames, hasCaution };
+    return { edgeIds, roadNames, hasCaution, customRouteSegments };
   };
 
   let bestCandidate: {
@@ -643,6 +793,7 @@ export function findRouteToAnyPoint(
     driveDistance: bestCandidate.driveDistance,
     offRoadDistance: bestCandidate.offRoadDistance,
     hasCaution: path.hasCaution || bestCandidate.extraEdgeCaution,
+    customRouteSegments: path.customRouteSegments.length > 0 ? path.customRouteSegments : undefined,
   };
 }
 

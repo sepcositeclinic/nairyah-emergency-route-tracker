@@ -1436,7 +1436,7 @@ export default function NairayahRoutesTrackerPage() {
         activeEmergency.x_percent,
         activeEmergency.y_percent,
         `EMERGENCY: ${activeEmergency.location_name}`,
-        { blockPins }
+        { blockPins, customAltRoutes }
       );
     }
     if (customTargetPoint) {
@@ -1447,7 +1447,7 @@ export default function NairayahRoutesTrackerPage() {
         customTargetPoint.x,
         customTargetPoint.y,
         customTargetPoint.label,
-        { blockPins }
+        { blockPins, customAltRoutes }
       );
     }
     if (selectedNode) {
@@ -1457,7 +1457,7 @@ export default function NairayahRoutesTrackerPage() {
         edges,
         clinicNode.id,
         selectedNode.id,
-        { blockPins }
+        { blockPins, customAltRoutes }
       );
       if (directRoad.found) {
         return {
@@ -1480,6 +1480,7 @@ export default function NairayahRoutesTrackerPage() {
           driveDistance: directRoad.totalDistance,
           offRoadDistance: 0,
           hasCaution: directRoad.hasCaution,
+          customRouteSegments: directRoad.customRouteSegments,
         };
       }
       // Fallback only when all roads directly into that area are closed -> nearest open road drop-off
@@ -1490,7 +1491,7 @@ export default function NairayahRoutesTrackerPage() {
         selectedNode.x_percent,
         selectedNode.y_percent,
         selectedNode.label,
-        { blockPins }
+        { blockPins, customAltRoutes }
       );
     }
     return null;
@@ -1503,6 +1504,7 @@ export default function NairayahRoutesTrackerPage() {
     nodes,
     edges,
     blockPins,
+    customAltRoutes,
   ]);
 
   const safetyRoute = useMemo(() => {

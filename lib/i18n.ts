@@ -222,6 +222,10 @@ export const UI_STRINGS = {
     cancelAlt: "Cancel Alt",
     showNames: "Show Names",
     hideNames: "Hide Names",
+    darkMap: "Dark Map",
+    lightMap: "Light Map",
+    switchMapToDark: "Switch map to dark view",
+    switchMapToLight: "Switch map to light view",
     bannerEmergency:
       "Tap the EXACT emergency point on the map — Medical Team will be alerted & routed automatically.",
     bannerRoadblock:
@@ -551,6 +555,10 @@ export const UI_STRINGS = {
     cancelAlt: "取消绘制",
     showNames: "显示地名",
     hideNames: "隐藏地名",
+    darkMap: "深色地图",
+    lightMap: "浅色地图",
+    switchMapToDark: "切换为深色地图",
+    switchMapToLight: "切换为浅色地图",
     bannerEmergency:
       "请点击地图上具体的应急位置 — 系统将立即向医疗团队发出警报并自动规划路线。",
     bannerRoadblock: "点击地图上任意道路或区域以放置封路标记点。",

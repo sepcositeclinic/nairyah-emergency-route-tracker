@@ -13,12 +13,14 @@ import {
   MapPin,
   Minimize2,
   Minus,
+  Moon,
   Navigation,
   PanelLeftOpen,
   Plus,
   RotateCcw,
   Route,
   Siren,
+  Sun,
   Trash2,
   X,
 } from "lucide-react";
@@ -179,6 +181,27 @@ export default function SiteMap({
     resolveActorName ? resolveActorName(raw, fallback) : raw?.trim() || fallback;
   const [vbHeight, setVbHeight] = useState<number>(566);
   const [showAllLabels, setShowAllLabels] = useState<boolean>(false);
+  const [mapTheme, setMapTheme] = useState<"light" | "dark">(() => {
+    if (typeof window === "undefined") return "light";
+    try {
+      return window.localStorage.getItem("nairyah_map_theme") === "dark"
+        ? "dark"
+        : "light";
+    } catch {
+      return "light";
+    }
+  });
+  const toggleMapTheme = useCallback(() => {
+    setMapTheme((prev) => {
+      const next = prev === "light" ? "dark" : "light";
+      try {
+        window.localStorage.setItem("nairyah_map_theme", next);
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
   const [clickedNodeId, setClickedNodeId] = useState<string | null>(null);
   const [hoveredNode, setHoveredNode] = useState<MapNode | null>(null);
   const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
@@ -501,7 +524,11 @@ export default function SiteMap({
         editorTool === "add_clinic"));
 
   return (
-    <div className="relative w-full h-full bg-slate-950 overflow-hidden select-none touch-none">
+    <div
+      className={`relative w-full h-full overflow-hidden select-none touch-none transition-colors duration-300 ${
+        mapTheme === "dark" ? "bg-[#060f24]" : "bg-[#edf3fb]"
+      }`}
+    >
       <TransformWrapper
         initialScale={1}
         minScale={0.75}
@@ -548,18 +575,14 @@ export default function SiteMap({
                     clearPopovers();
                     onToggleTriggerEmergency();
                   }}
-                  className={`pointer-events-auto flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
+                  className={`pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full text-[11px] sm:text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
                     isTriggeringEmergency
-                      ? "bg-rose-600 border-white text-white ring-2 ring-rose-400 animate-pulse shadow-[0_0_24px_rgba(244,63,94,0.75)]"
-                      : "bg-gradient-to-r from-red-700/95 via-red-600/95 to-rose-700/95 hover:from-red-600 hover:to-rose-600 border-red-400/75 text-white shadow-[0_0_20px_rgba(239,68,68,0.45)]"
+                      ? "bg-rose-600 border-white text-white ring-2 ring-rose-300 animate-pulse shadow-[0_6px_22px_rgba(244,63,94,0.65)]"
+                      : "bg-gradient-to-r from-[#ff2d55] via-[#e11d48] to-[#dc2626] hover:brightness-110 border-white/40 text-white shadow-[0_6px_18px_rgba(225,29,72,0.42)]"
                   }`}
                 >
                   <Siren className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                  <span>
-                    {isTriggeringEmergency
-                      ? t.cancelEmergency
-                      : t.emergencyAlarm}
-                  </span>
+                  <span>{isTriggeringEmergency ? t.cancelEmergency : t.emergencyAlarm}</span>
                 </button>
               )}
 
@@ -570,16 +593,14 @@ export default function SiteMap({
                     clearPopovers();
                     onTogglePickAnyDestination();
                   }}
-                  className={`pointer-events-auto flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
+                  className={`pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full text-[11px] sm:text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
                     isPickingAnyDestination
-                      ? "cmd-pill-active-blue text-white ring-2 ring-sky-300/70"
-                      : "bg-gradient-to-r from-blue-600/90 to-sky-600/90 hover:from-blue-500 hover:to-sky-500 border-sky-300/75 text-white shadow-[0_0_18px_rgba(56,189,248,0.38)]"
+                      ? "bg-blue-600 border-sky-200 text-white ring-2 ring-sky-300/70 shadow-[0_6px_18px_rgba(37,99,235,0.45)]"
+                      : "bg-gradient-to-r from-[#2563eb] to-[#0284c7] hover:brightness-110 border-white/35 text-white shadow-[0_6px_16px_rgba(37,99,235,0.35)]"
                   }`}
                 >
                   <MapPin className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                  <span>
-                    {isPickingAnyDestination ? t.cancelPin : t.goAnywhere}
-                  </span>
+                  <span>{isPickingAnyDestination ? t.cancelPin : t.goAnywhere}</span>
                 </button>
               )}
 
@@ -589,16 +610,14 @@ export default function SiteMap({
                   clearPopovers();
                   onToggleDropBlockPin();
                 }}
-                className={`pointer-events-auto flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
+                className={`pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full text-[11px] sm:text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
                   isDroppingBlockPin
-                    ? "cmd-pill-active-red text-white ring-2 ring-red-400/70"
-                    : "bg-[#07132c]/90 hover:bg-red-950/90 border-red-400/45 text-red-100 hover:border-red-400 shadow-lg"
+                    ? "bg-gradient-to-r from-red-600 to-rose-700 border-white text-white ring-2 ring-red-400/70 shadow-[0_6px_18px_rgba(220,38,38,0.48)]"
+                    : "bg-[#0f1f42]/95 hover:bg-[#192f61] border-red-400/50 text-white shadow-[0_6px_16px_rgba(15,23,42,0.28)]"
                 }`}
               >
-                <Ban className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-red-400" />
-                <span>
-                  {isDroppingBlockPin ? t.cancelClosure : t.roadClosure}
-                </span>
+                <Ban className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-rose-400" />
+                <span>{isDroppingBlockPin ? t.cancelClosure : t.roadClosure}</span>
               </button>
 
               <button
@@ -607,25 +626,23 @@ export default function SiteMap({
                   clearPopovers();
                   onToggleDrawAltRoute();
                 }}
-                className={`pointer-events-auto flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
+                className={`pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full text-[11px] sm:text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
                   isDrawingAltRoute
-                    ? "bg-emerald-600 border-emerald-300 text-white ring-2 ring-emerald-400/70 shadow-[0_0_18px_rgba(16,185,129,0.5)]"
-                    : "bg-[#07132c]/90 hover:bg-emerald-950/90 border-emerald-400/55 text-emerald-200 hover:text-white shadow-[0_0_14px_rgba(16,185,129,0.2)]"
+                    ? "bg-gradient-to-r from-emerald-500 to-teal-600 border-white text-white ring-2 ring-emerald-300/70 shadow-[0_6px_18px_rgba(16,185,129,0.5)]"
+                    : "bg-gradient-to-r from-[#059669] to-[#047857] hover:brightness-110 border-emerald-300/45 text-white shadow-[0_6px_16px_rgba(5,150,105,0.34)]"
                 }`}
               >
-                <Route className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-emerald-400" />
-                <span>
-                  {isDrawingAltRoute ? t.cancelAlt : t.altRoute}
-                </span>
+                <Route className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-emerald-100" />
+                <span>{isDrawingAltRoute ? t.cancelAlt : t.altRoute}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowAllLabels((v) => !v)}
-                className={`pointer-events-auto flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold backdrop-blur-md border transition cursor-pointer ${
+                className={`pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-bold backdrop-blur-md border transition cursor-pointer ${
                   showAllLabels
-                    ? "cmd-pill-active-blue text-white"
-                    : "bg-[#07132c]/90 hover:bg-[#0d1f44] border-sky-400/35 text-slate-200 hover:text-white shadow-lg"
+                    ? "bg-gradient-to-r from-indigo-600 to-blue-600 border-sky-200/70 text-white shadow-[0_6px_16px_rgba(79,70,229,0.35)]"
+                    : "bg-[#0f1f42]/92 hover:bg-[#192f61] border-sky-400/35 text-slate-100 shadow-[0_6px_16px_rgba(15,23,42,0.25)]"
                 }`}
                 title={showAllLabels ? t.hideNames : t.showNames}
               >
@@ -634,9 +651,25 @@ export default function SiteMap({
                 ) : (
                   <Eye className="w-3.5 h-3.5 shrink-0 text-sky-300" />
                 )}
-                <span>
-                  {showAllLabels ? t.hideNames : t.showNames}
-                </span>
+                <span>{showAllLabels ? t.hideNames : t.showNames}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleMapTheme}
+                className={`pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
+                  mapTheme === "dark"
+                    ? "bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 border-amber-200/80 text-slate-950 shadow-[0_6px_16px_rgba(245,158,11,0.38)]"
+                    : "bg-gradient-to-r from-slate-900 to-indigo-950 hover:from-slate-800 hover:to-indigo-900 border-indigo-300/45 text-white shadow-[0_6px_16px_rgba(15,23,42,0.32)]"
+                }`}
+                title={mapTheme === "dark" ? t.switchMapToLight : t.switchMapToDark}
+              >
+                {mapTheme === "dark" ? (
+                  <Sun className="w-3.5 h-3.5 shrink-0 text-slate-950" />
+                ) : (
+                  <Moon className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+                )}
+                <span>{mapTheme === "dark" ? t.lightMap : t.darkMap}</span>
               </button>
             </div>
 
@@ -737,13 +770,19 @@ export default function SiteMap({
             </div>
 
             {/* Interactive Map Legend */}
-            <div className="hidden sm:flex flex-wrap absolute bottom-3 left-3 z-20 items-center gap-3 px-3.5 py-2 rounded-xl bg-[#061026]/90 border border-sky-400/30 text-[11px] text-slate-200 backdrop-blur-md shadow-[0_6px_24px_rgba(2,6,23,0.75)]">
+            <div
+              className={`hidden sm:flex flex-wrap absolute bottom-3 left-3 z-20 items-center gap-3 px-4 py-2 rounded-full text-[11px] font-semibold backdrop-blur-md transition-colors duration-200 ${
+                mapTheme === "light"
+                  ? "bg-white/90 border border-sky-200/90 text-slate-700 shadow-[0_8px_24px_rgba(15,23,42,0.12)]"
+                  : "bg-[#061026]/90 border border-sky-400/30 text-slate-200 shadow-[0_6px_24px_rgba(2,6,23,0.75)]"
+              }`}
+            >
               <span className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
                 {t.emergency}
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="w-3 h-1 rounded-full bg-sky-400" />
+                <span className="w-3 h-1 rounded-full bg-sky-500" />
                 {t.legendOpenRoute}
               </span>
               <span className="flex items-center gap-1.5">
@@ -1222,11 +1261,23 @@ export default function SiteMap({
                       );
                     }
                   }}
-                  className={`block max-w-full w-auto h-auto rounded-lg shadow-2xl border border-slate-800 ${
+                  className={`block max-w-full w-auto h-auto rounded-lg shadow-2xl transition-all duration-300 ${
+                    mapTheme === "dark"
+                      ? "border border-slate-700"
+                      : "border border-sky-200/80 shadow-[0_12px_36px_rgba(15,23,42,0.12)]"
+                  } ${
                     isImmersiveMap
                       ? "max-h-[100dvh]"
                       : "max-h-[calc(100dvh-110px)]"
                   }`}
+                  style={
+                    mapTheme === "dark"
+                      ? {
+                          filter:
+                            "invert(0.91) hue-rotate(180deg) brightness(0.94) contrast(1.12)",
+                        }
+                      : undefined
+                  }
                 />
 
                 <svg
@@ -1548,6 +1599,50 @@ export default function SiteMap({
                         )}
                       </g>
                     )}
+
+                  {/* 2B-ALT. AUTOMATIC NAVIGATION OVER SAFETY-DRAWN ALTERNATIVE ROUTE SEGMENTS */}
+                  {mode === "medical" &&
+                    anyPointRoute?.found &&
+                    anyPointRoute.customRouteSegments &&
+                    anyPointRoute.customRouteSegments.length > 0 &&
+                    anyPointRoute.customRouteSegments.map((seg, idx) => (
+                      <g key={`auto-alt-seg-${idx}`} pointerEvents="none">
+                        <line
+                          x1={toX(seg.from.x)}
+                          y1={toY(seg.from.y)}
+                          x2={toX(seg.to.x)}
+                          y2={toY(seg.to.y)}
+                          stroke="#0284c7"
+                          strokeOpacity={showAutoPrimary ? 0.6 : 0.28}
+                          strokeWidth={showAutoPrimary ? 15 : 9}
+                          strokeLinecap="round"
+                          filter={showAutoPrimary ? "url(#blueGlow)" : undefined}
+                        />
+                        <line
+                          x1={toX(seg.from.x)}
+                          y1={toY(seg.from.y)}
+                          x2={toX(seg.to.x)}
+                          y2={toY(seg.to.y)}
+                          stroke="#38bdf8"
+                          strokeOpacity={showAutoPrimary ? 1 : 0.55}
+                          strokeWidth={showAutoPrimary ? 7 : 4}
+                          strokeLinecap="round"
+                        />
+                        {showAutoPrimary && (
+                          <line
+                            x1={toX(seg.from.x)}
+                            y1={toY(seg.from.y)}
+                            x2={toX(seg.to.x)}
+                            y2={toY(seg.to.y)}
+                            stroke="#e0f2fe"
+                            strokeWidth={3}
+                            strokeDasharray="8 12"
+                            strokeLinecap="round"
+                            className="animate-route-flow"
+                          />
+                        )}
+                      </g>
+                    ))}
 
                   {/* 2C. OFF-ROAD FINAL APPROACH CONNECTOR & NEAREST ROAD DROP-OFF */}
                   {hasOffRoadLeg && anyPointRoute && (

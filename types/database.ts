@@ -117,6 +117,8 @@ export interface AnyPointRoute {
   driveDistance: number;
   offRoadDistance: number;
   hasCaution: boolean;
+  /** Optional segments where automatic navigation travels along Safety-drawn alternative routes */
+  customRouteSegments?: Array<{ from: RoutePoint; to: RoutePoint; label: string }>;
 }
 
 export interface ResolvedSafetyRoute {
