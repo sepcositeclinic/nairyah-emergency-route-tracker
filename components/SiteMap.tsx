@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
 import {
   AlertTriangle,
@@ -118,6 +118,7 @@ interface SiteMapProps {
   onToggleFullscreen?: () => void;
   onOpenMobileMenu?: () => void;
   uiLang?: UiLang;
+  uiTheme?: "light" | "dark";
   resolveActorName?: (raw: string | null | undefined, fallback: string) => string;
 }
 
@@ -174,6 +175,7 @@ export default function SiteMap({
   onToggleFullscreen,
   onOpenMobileMenu,
   uiLang = "en",
+  uiTheme = "light",
   resolveActorName,
 }: SiteMapProps) {
   const t = UI_STRINGS[uiLang];
@@ -181,27 +183,20 @@ export default function SiteMap({
     resolveActorName ? resolveActorName(raw, fallback) : raw?.trim() || fallback;
   const [vbHeight, setVbHeight] = useState<number>(566);
   const [showAllLabels, setShowAllLabels] = useState<boolean>(false);
-  const [mapTheme, setMapTheme] = useState<"light" | "dark">(() => {
-    if (typeof window === "undefined") return "light";
-    try {
-      return window.localStorage.getItem("nairyah_map_theme") === "dark"
-        ? "dark"
-        : "light";
-    } catch {
-      return "light";
-    }
-  });
+  const [mapThemeOverride, setMapThemeOverride] = useState<"light" | "dark" | null>(
+    null
+  );
+  useEffect(() => {
+    setMapThemeOverride(null);
+  }, [uiTheme]);
+  const mapTheme: "light" | "dark" = mapThemeOverride ?? uiTheme;
   const toggleMapTheme = useCallback(() => {
-    setMapTheme((prev) => {
-      const next = prev === "light" ? "dark" : "light";
-      try {
-        window.localStorage.setItem("nairyah_map_theme", next);
-      } catch {
-        // Ignore storage errors
-      }
-      return next;
+    setMapThemeOverride((prev) => {
+      const current = prev ?? uiTheme;
+      const next = current === "light" ? "dark" : "light";
+      return next === uiTheme ? null : next;
     });
-  }, []);
+  }, [uiTheme]);
   const [clickedNodeId, setClickedNodeId] = useState<string | null>(null);
   const [hoveredNode, setHoveredNode] = useState<MapNode | null>(null);
   const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
@@ -1758,8 +1753,8 @@ export default function SiteMap({
                             x2={x2}
                             y2={y2}
                             stroke="#059669"
-                            strokeOpacity={showSafetyPrimary ? 0.55 : 0.25}
-                            strokeWidth={showSafetyPrimary ? 16 : 10}
+                            strokeOpacity={showSafetyPrimary ? 0.5 : 0.22}
+                            strokeWidth={showSafetyPrimary ? 9 : 6}
                             strokeLinecap="round"
                             filter={
                               showSafetyPrimary
@@ -1774,7 +1769,7 @@ export default function SiteMap({
                             y2={y2}
                             stroke="#10b981"
                             strokeOpacity={showSafetyPrimary ? 1 : 0.5}
-                            strokeWidth={showSafetyPrimary ? 7.5 : 4.5}
+                            strokeWidth={showSafetyPrimary ? 4.2 : 2.8}
                             strokeLinecap="round"
                           />
                           {showSafetyPrimary && (
@@ -1784,8 +1779,8 @@ export default function SiteMap({
                               x2={x2}
                               y2={y2}
                               stroke="#d1fae5"
-                              strokeWidth={3.2}
-                              strokeDasharray="10 8"
+                              strokeWidth={1.8}
+                              strokeDasharray="8 7"
                               strokeLinecap="round"
                               className="animate-safety-flow"
                             />
@@ -1828,7 +1823,7 @@ export default function SiteMap({
                           points={pointsAttr}
                           fill="none"
                           stroke="transparent"
-                          strokeWidth={24}
+                          strokeWidth={18}
                           strokeLinejoin="round"
                           strokeLinecap="round"
                         />
@@ -1836,8 +1831,8 @@ export default function SiteMap({
                           points={pointsAttr}
                           fill="none"
                           stroke="#059669"
-                          strokeOpacity={0.55}
-                          strokeWidth={15}
+                          strokeOpacity={0.5}
+                          strokeWidth={8.5}
                           strokeLinejoin="round"
                           strokeLinecap="round"
                           filter="url(#emeraldGlow)"
@@ -1846,7 +1841,7 @@ export default function SiteMap({
                           points={pointsAttr}
                           fill="none"
                           stroke="#10b981"
-                          strokeWidth={7}
+                          strokeWidth={4}
                           strokeLinejoin="round"
                           strokeLinecap="round"
                         />
@@ -1854,8 +1849,8 @@ export default function SiteMap({
                           points={pointsAttr}
                           fill="none"
                           stroke="#ecfdf5"
-                          strokeWidth={3}
-                          strokeDasharray="10 8"
+                          strokeWidth={1.8}
+                          strokeDasharray="8 7"
                           strokeLinejoin="round"
                           strokeLinecap="round"
                           className="animate-safety-flow"
@@ -1863,41 +1858,41 @@ export default function SiteMap({
                         <circle
                           cx={toX(startPt.x)}
                           cy={toY(startPt.y)}
-                          r={7}
+                          r={4.5}
                           fill="#059669"
                           stroke="#ffffff"
-                          strokeWidth={2}
+                          strokeWidth={1.5}
                         />
                         <circle
                           cx={toX(endPt.x)}
                           cy={toY(endPt.y)}
-                          r={8}
+                          r={5}
                           fill="#10b981"
                           stroke="#ffffff"
-                          strokeWidth={2.5}
+                          strokeWidth={1.5}
                         />
                         {route.title && (
                           <g
                             transform={`translate(${toX(midPt.x)}, ${
-                              toY(midPt.y) - 16
+                              toY(midPt.y) - 13
                             })`}
                           >
                             <rect
-                              x={-(route.title.length * 3.4 + 12)}
-                              y={-10}
-                              width={route.title.length * 6.8 + 24}
-                              height={18}
-                              rx={6}
+                              x={-(route.title.length * 3.1 + 10)}
+                              y={-9}
+                              width={route.title.length * 6.2 + 20}
+                              height={16}
+                              rx={5}
                               fill="#065f46"
                               fillOpacity={0.95}
                               stroke="#6ee7b7"
-                              strokeWidth={1.2}
+                              strokeWidth={1}
                             />
                             <text
-                              y={2.5}
+                              y={2}
                               textAnchor="middle"
                               fill="#ecfdf5"
-                              fontSize={10}
+                              fontSize={9}
                               fontWeight="bold"
                             >
                               {route.title}
@@ -1919,8 +1914,8 @@ export default function SiteMap({
                               .join(" ")}
                             fill="none"
                             stroke="#059669"
-                            strokeWidth={12}
-                            strokeOpacity={0.5}
+                            strokeWidth={7.5}
+                            strokeOpacity={0.45}
                             strokeLinejoin="round"
                             strokeLinecap="round"
                           />
@@ -1930,8 +1925,8 @@ export default function SiteMap({
                               .join(" ")}
                             fill="none"
                             stroke="#34d399"
-                            strokeWidth={6}
-                            strokeDasharray="10 6"
+                            strokeWidth={3.5}
+                            strokeDasharray="8 6"
                             strokeLinejoin="round"
                             strokeLinecap="round"
                             className="animate-safety-flow"
@@ -1944,16 +1939,16 @@ export default function SiteMap({
                           transform={`translate(${toX(pt.x)}, ${toY(pt.y)})`}
                         >
                           <circle
-                            r={9.5}
+                            r={6.5}
                             fill="#059669"
                             stroke="#ffffff"
-                            strokeWidth={2}
+                            strokeWidth={1.6}
                           />
                           <text
-                            y={3.5}
+                            y={2.8}
                             textAnchor="middle"
                             fill="#ffffff"
-                            fontSize={10}
+                            fontSize={8.5}
                             fontWeight="bold"
                           >
                             {idx + 1}
@@ -2071,15 +2066,15 @@ export default function SiteMap({
                           <>
                             {isSelectedZone && (
                               <circle
-                                r={18}
+                                r={13}
                                 fill="#38bdf8"
                                 fillOpacity={0.4}
                                 className="animate-pulse-ring"
                               />
                             )}
-                            <circle r={14} fill="transparent" />
+                            <circle r={11} fill="transparent" />
                             <circle
-                              r={isSelectedZone ? 11.5 : 7.5}
+                              r={isSelectedZone ? 8 : 4.8}
                               fill={isSelectedZone ? "#0284c7" : "#0f172a"}
                               stroke={
                                 isConnectSource
@@ -2088,10 +2083,10 @@ export default function SiteMap({
                                   ? "#ffffff"
                                   : "#38bdf8"
                               }
-                              strokeWidth={isSelectedZone ? 3 : 2}
+                              strokeWidth={isSelectedZone ? 2.2 : 1.5}
                             />
                             <circle
-                              r={isSelectedZone ? 3.8 : 2.6}
+                              r={isSelectedZone ? 2.6 : 1.7}
                               fill={isSelectedZone ? "#ffffff" : "#38bdf8"}
                             />
                           </>
@@ -2099,7 +2094,10 @@ export default function SiteMap({
 
                         {node.node_type === "intersection" && (() => {
                           const degree = nodeDegreeMap.get(node.id) ?? 0;
-                          const isRealJunction = degree >= 3;
+                          const isCustomJunction =
+                            /junction/i.test(node.label) ||
+                            /junction/i.test(node.full_name || "");
+                          const isRealJunction = degree >= 3 || isCustomJunction;
                           const isJctClosed = closedJunctionIds.has(node.id);
                           const isJctCaution = cautionJunctionIds.has(node.id);
 
@@ -2660,7 +2658,7 @@ export default function SiteMap({
                   <Crosshair className="w-3.5 h-3.5 text-sky-400" />
                   {editorTool === "select" && "Drag nodes to reposition"}
                   {editorTool === "add_intersection" &&
-                    "Tap/click map to add intersection"}
+                    "Tap any road or open space to add a clickable Junction"}
                   {editorTool === "add_zone" &&
                     "Tap/click map to place a Zone pin"}
                   {editorTool === "add_clinic" &&

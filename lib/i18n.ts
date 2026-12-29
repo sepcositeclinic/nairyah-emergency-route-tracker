@@ -171,7 +171,7 @@ export const UI_STRINGS = {
     toolEditDrag: "Edit / Drag",
     toolConnectRoad: "Connect Road",
     toolAddArea: "Add Area",
-    toolIntersection: "Intersection",
+    toolIntersection: "Add Junction",
     toolSetClinic: "Set Clinic",
     toolSplitRoad: "Split Road",
     toolDeleteItem: "Delete Item",

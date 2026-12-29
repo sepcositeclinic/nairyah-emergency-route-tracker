@@ -2176,18 +2176,25 @@ export default function NairayahRoutesTrackerPage() {
         ? "zone"
         : "intersection";
 
+    const existingJunctionCount = nodes.filter(
+      (n) => n.node_type === "intersection"
+    ).length;
+
     const defaultLabel =
       nodeType === "clinic"
         ? "Site Medical Clinic (Main Office Area)"
         : nodeType === "zone"
         ? `Site Area ${zoneNodes.length + 1}`
-        : `Road Junction ${nodes.length + 1}`;
+        : `Junction ${existingJunctionCount + 1}`;
 
-    const label =
+    const promptTitle =
       nodeType === "intersection"
-        ? defaultLabel
-        : window.prompt(`Enter complete name for ${nodeType}:`, defaultLabel)?.trim() ||
-          defaultLabel;
+        ? "Enter name for new Junction:"
+        : `Enter complete name for ${nodeType}:`;
+
+    const prompted = window.prompt(promptTitle, defaultLabel);
+    if (prompted === null) return;
+    const label = prompted.trim() || defaultLabel;
 
     pushUndo();
 
@@ -2211,14 +2218,94 @@ export default function NairayahRoutesTrackerPage() {
       }
     }
 
+    // If adding a Junction near an existing road segment, snap onto that road
+    // and split it into 2 connected segments so routing & junction closures work immediately.
+    let snappedX = xPercent;
+    let snappedY = yPercent;
+    let hitEdge: RoadEdge | null = null;
+    if (nodeType === "intersection") {
+      const nodeLookup = new Map(nodes.map((n) => [n.id, n]));
+      let bestDist = 2.6;
+      for (const edge of edges) {
+        const a = nodeLookup.get(edge.from_node_id);
+        const b = nodeLookup.get(edge.to_node_id);
+        if (!a || !b) continue;
+        const dx = b.x_percent - a.x_percent;
+        const dy = b.y_percent - a.y_percent;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq < 0.0001) continue;
+        const t = Math.max(
+          0.08,
+          Math.min(0.92, ((xPercent - a.x_percent) * dx + (yPercent - a.y_percent) * dy) / lenSq)
+        );
+        const px = a.x_percent + t * dx;
+        const py = a.y_percent + t * dy;
+        const dist = Math.hypot(xPercent - px, yPercent - py);
+        if (dist < bestDist) {
+          bestDist = dist;
+          snappedX = Math.round(px * 100) / 100;
+          snappedY = Math.round(py * 100) / 100;
+          hitEdge = edge;
+        }
+      }
+    }
+
     const newNode: MapNode = {
       id: crypto.randomUUID(),
       layout_id: activeLayout.id,
-      x_percent: xPercent,
-      y_percent: yPercent,
+      x_percent: snappedX,
+      y_percent: snappedY,
       label,
+      full_name:
+        nodeType === "intersection"
+          ? /junction/i.test(label)
+            ? label
+            : `${label} (Junction)`
+          : null,
       node_type: nodeType,
     };
+
+    if (hitEdge && currentUser) {
+      const baseName = hitEdge.road_name.replace(/\s*\(Sec\s+\d+\/\d+\)$/i, "");
+      const nowIso = new Date().toISOString();
+      const edgeA: RoadEdge = {
+        ...hitEdge,
+        id: crypto.randomUUID(),
+        from_node_id: hitEdge.from_node_id,
+        to_node_id: newNode.id,
+        road_name: `${baseName} (Sec 1/2)`,
+        updated_by_email: hitEdge.updated_by_email || currentUser.email,
+        updated_at: nowIso,
+      };
+      const edgeB: RoadEdge = {
+        ...hitEdge,
+        id: crypto.randomUUID(),
+        from_node_id: newNode.id,
+        to_node_id: hitEdge.to_node_id,
+        road_name: `${baseName} (Sec 2/2)`,
+        updated_by_email: hitEdge.updated_by_email || currentUser.email,
+        updated_at: nowIso,
+      };
+
+      setAllNodes((prev) => [...prev, newNode]);
+      setAllEdges((prev) => [
+        ...prev.filter((e) => e.id !== hitEdge!.id),
+        edgeA,
+        edgeB,
+      ]);
+
+      if (!isDemoMode) {
+        const supabase = getSupabaseBrowserClient();
+        if (supabase) {
+          await supabase.from("map_nodes").insert(newNode);
+          await supabase.from("road_edges").insert([edgeA, edgeB]);
+          await supabase.from("road_edges").delete().eq("id", hitEdge.id);
+        }
+      }
+
+      showToast(`Added ${label} on ${baseName}`);
+      return;
+    }
 
     setAllNodes((prev) => [...prev, newNode]);
 
@@ -4735,10 +4822,12 @@ export default function NairayahRoutesTrackerPage() {
                         className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                           editorTool === tool.id
                             ? tool.id === "delete"
-                              ? "bg-red-600 border-red-400 text-white"
+                              ? "bg-red-600 border-red-400 !text-white"
                               : tool.id === "split_road"
                               ? "bg-amber-500 border-amber-300 text-slate-950 font-bold"
-                              : "bg-sky-600 border-sky-400 text-white"
+                              : tool.id === "add_intersection"
+                              ? "bg-purple-600 border-purple-400 !text-white font-bold"
+                              : "bg-sky-600 border-sky-400 !text-white"
                             : "bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-600"
                         }`}
                       >
@@ -4982,6 +5071,7 @@ export default function NairayahRoutesTrackerPage() {
               onToggleFullscreen={handleToggleFullscreen}
               onOpenMobileMenu={() => setMobilePanelOpen(true)}
               uiLang={uiLang}
+              uiTheme={uiTheme}
               resolveActorName={resolveActorName}
             />
           ) : (
