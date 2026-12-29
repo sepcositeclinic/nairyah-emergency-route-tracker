@@ -4205,18 +4205,27 @@ export default function NairayahRoutesTrackerPage() {
 
                 {/* Active Alternative Routes */}
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
                       <Route className="w-3.5 h-3.5" />
                       {t.alternativeRoutes} ({recommendedRoutes.length})
                     </p>
-                    <button
-                      type="button"
-                      onClick={handleToggleDrawAltRoute}
-                      className="text-[11px] font-bold text-emerald-300 hover:text-white cursor-pointer"
-                    >
-                      {t.drawRoute}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleToggleAddJunction}
+                        className="text-[11px] font-bold text-purple-400 hover:text-purple-200 cursor-pointer"
+                      >
+                        + {t.addJunction}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleToggleDrawAltRoute}
+                        className="text-[11px] font-bold text-emerald-300 hover:text-white cursor-pointer"
+                      >
+                        {t.drawRoute}
+                      </button>
+                    </div>
                   </div>
                   {recommendedRoutes.length === 0 ? (
                     <p className="text-xs text-slate-500">

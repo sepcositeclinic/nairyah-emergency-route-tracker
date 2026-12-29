@@ -643,7 +643,7 @@ export default function SiteMap({
                 <span>{isDrawingAltRoute ? t.cancelAlt : t.altRoute}</span>
               </button>
 
-              {canTriggerEmergency && onToggleAddJunction && (
+              {onToggleAddJunction && (
                 <button
                   type="button"
                   onClick={() => {
