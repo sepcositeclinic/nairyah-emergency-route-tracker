@@ -3013,7 +3013,7 @@ export default function NairayahRoutesTrackerPage() {
       <header className="shrink-0 cmd-header backdrop-blur-md px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 z-30">
         <div className="flex items-center gap-3 min-w-0">
           {/* Shield + Medical Cross Emblem */}
-          <div className="relative w-10 h-10 rounded-2xl bg-gradient-to-br from-red-500 via-red-600 to-rose-700 flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(239,68,68,0.55)] border border-red-300/60">
+          <div className="relative w-10 h-10 rounded-2xl bg-gradient-to-br from-[#2563eb] via-[#1d4ed8] to-[#1e40af] flex items-center justify-center shrink-0 shadow-[0_6px_18px_rgba(37,99,235,0.42)] border border-blue-300/60">
             <svg
               viewBox="0 0 24 24"
               className="w-6 h-6 text-white drop-shadow"
@@ -3021,7 +3021,7 @@ export default function NairayahRoutesTrackerPage() {
             >
               <path
                 d="M12 2L4 5.5V11.2C4 16.5 7.4 21.3 12 22.8C16.6 21.3 20 16.5 20 11.2V5.5L12 2Z"
-                fill="rgba(255,255,255,0.16)"
+                fill="rgba(255,255,255,0.18)"
                 stroke="currentColor"
                 strokeWidth="1.8"
                 strokeLinejoin="round"
@@ -3036,15 +3036,23 @@ export default function NairayahRoutesTrackerPage() {
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
-              <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-white truncate drop-shadow">
+              <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">
                 {t.appTitle}
               </h1>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950/85 border border-emerald-400/55 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.28)] shrink-0">
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                  uiTheme === "light"
+                    ? "bg-emerald-500 text-white shadow-[0_4px_12px_rgba(16,185,129,0.35)]"
+                    : "bg-emerald-950/85 border border-emerald-400/55 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.28)]"
+                }`}
+              >
                 <span
                   className={`w-2 h-2 rounded-full ${
                     liveConnected
-                      ? "bg-emerald-400 animate-pulse shadow-[0_0_8px_#34d399]"
-                      : "bg-amber-400"
+                      ? uiTheme === "light"
+                        ? "bg-white animate-pulse"
+                        : "bg-emerald-400 animate-pulse shadow-[0_0_8px_#34d399]"
+                      : "bg-amber-300"
                   }`}
                 />
                 {isDemoMode
@@ -3068,26 +3076,40 @@ export default function NairayahRoutesTrackerPage() {
           </div>
         </div>
 
-        {/* Center: Glowing Command-Center Mode Switcher */}
-        <div className="flex items-center gap-1.5 bg-[#040c1f]/90 p-1 rounded-2xl border border-sky-500/25 shadow-inner">
+        {/* Center: Floating Pill Mode Switcher */}
+        <div
+          className={`flex items-center gap-1.5 p-1.5 rounded-full transition-all ${
+            uiTheme === "light"
+              ? "bg-white/95 border border-sky-200/90 shadow-[0_6px_24px_rgba(30,64,175,0.12)]"
+              : "bg-[#040c1f]/90 border border-sky-500/25 shadow-inner"
+          }`}
+        >
           <button
             type="button"
             onClick={() => {
               setMode("medical");
               setIsPickingAlternate(false);
             }}
-            className={`flex items-center gap-2 pl-1.5 pr-3.5 py-1 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+            className={`flex items-center gap-2 pl-2 pr-3.5 py-1.5 rounded-full text-xs font-extrabold transition cursor-pointer ${
               mode === "medical"
-                ? "cmd-pill-active-blue text-white"
-                : "text-slate-300 hover:text-white hover:bg-sky-500/10 border border-transparent"
+                ? "bg-gradient-to-r from-[#f43f5e] to-[#dc2626] !text-white shadow-[0_6px_16px_rgba(225,29,72,0.35)]"
+                : uiTheme === "light"
+                ? "text-slate-700 hover:bg-slate-100"
+                : "text-slate-300 hover:text-white hover:bg-sky-500/10"
             }`}
           >
-            <span className="icon-badge icon-badge-red w-6 h-6">
+            <span
+              className={`w-6 h-6 rounded-full flex items-center justify-center ${
+                mode === "medical"
+                  ? "bg-white/20 text-white"
+                  : "bg-rose-500 text-white"
+              }`}
+            >
               <Siren className="w-3.5 h-3.5" />
             </span>
             <span>{t.emergency}</span>
             {emergencyAlerts.length > 0 && (
-              <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-rose-600 text-[10px] font-black text-white animate-pulse">
+              <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-rose-600 text-[10px] font-black !text-white animate-pulse">
                 {emergencyAlerts.length}
               </span>
             )}
@@ -3100,13 +3122,21 @@ export default function NairayahRoutesTrackerPage() {
                 setMode("safety");
                 setIsPickingAnyDestination(false);
               }}
-              className={`flex items-center gap-2 pl-1.5 pr-3.5 py-1 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+              className={`flex items-center gap-2 pl-2 pr-3.5 py-1.5 rounded-full text-xs font-extrabold transition cursor-pointer ${
                 mode === "safety"
-                  ? "cmd-pill-active-amber text-slate-950"
-                  : "text-slate-300 hover:text-white hover:bg-sky-500/10 border border-transparent"
+                  ? "bg-gradient-to-r from-[#2563eb] to-[#1d4ed8] !text-white shadow-[0_6px_16px_rgba(37,99,235,0.38)]"
+                  : uiTheme === "light"
+                  ? "text-slate-700 hover:bg-slate-100"
+                  : "text-slate-300 hover:text-white hover:bg-sky-500/10"
               }`}
             >
-              <span className="icon-badge icon-badge-amber w-6 h-6">
+              <span
+                className={`w-6 h-6 rounded-full flex items-center justify-center ${
+                  mode === "safety"
+                    ? "bg-white/20 text-white"
+                    : "bg-blue-600 text-white"
+                }`}
+              >
                 <ShieldAlert className="w-3.5 h-3.5" />
               </span>
               <span>{t.safety}</span>
@@ -3121,13 +3151,21 @@ export default function NairayahRoutesTrackerPage() {
                 setIsPickingAlternate(false);
                 setIsPickingAnyDestination(false);
               }}
-              className={`flex items-center gap-2 pl-1.5 pr-3.5 py-1 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+              className={`flex items-center gap-2 pl-2 pr-3.5 py-1.5 rounded-full text-xs font-extrabold transition cursor-pointer ${
                 mode === "admin"
-                  ? "cmd-pill-active-red text-white"
-                  : "text-slate-300 hover:text-white hover:bg-sky-500/10 border border-transparent"
+                  ? "bg-gradient-to-r from-[#4f46e5] to-[#3730a3] !text-white shadow-[0_6px_16px_rgba(79,70,229,0.38)]"
+                  : uiTheme === "light"
+                  ? "text-slate-700 hover:bg-slate-100"
+                  : "text-slate-300 hover:text-white hover:bg-sky-500/10"
               }`}
             >
-              <span className="icon-badge icon-badge-indigo w-6 h-6">
+              <span
+                className={`w-6 h-6 rounded-full flex items-center justify-center ${
+                  mode === "admin"
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-700 text-white"
+                }`}
+              >
                 <UserCog className="w-3.5 h-3.5" />
               </span>
               <span>{t.admin}</span>
@@ -3135,23 +3173,33 @@ export default function NairayahRoutesTrackerPage() {
           )}
         </div>
 
-        {/* Right: Admin Approvals + Language + Theme + Sound Mute + Install + User Badge + Sign Out */}
+        {/* Right: Pill Controls + User Badge + Sign Out */}
         <div className="flex items-center gap-2">
           {canUseAdmin && (
             <button
               type="button"
               onClick={() => setShowUsersModal(true)}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold transition cursor-pointer ${
                 pendingProfilesCount > 0
-                  ? "bg-amber-500/20 border-amber-400 text-amber-100 hover:bg-amber-500/30 animate-pulse"
+                  ? "bg-amber-500 border-amber-400 !text-white shadow-md animate-pulse"
+                  : uiTheme === "light"
+                  ? "bg-white/95 hover:bg-white border-sky-200/90 text-slate-700 shadow-sm"
                   : "bg-slate-800 border-slate-700 text-slate-200 hover:text-white"
               }`}
               title={t.approvals}
             >
-              <UserCheck className="w-3.5 h-3.5 text-amber-300" />
+              <UserCheck
+                className={`w-3.5 h-3.5 ${
+                  pendingProfilesCount > 0
+                    ? "text-white"
+                    : uiTheme === "light"
+                    ? "text-blue-600"
+                    : "text-amber-300"
+                }`}
+              />
               <span className="hidden sm:inline">{t.approvals}</span>
               {pendingProfilesCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black">
+                <span className="px-1.5 py-0.2 rounded-full bg-white text-amber-700 text-[10px] font-black">
                   {pendingProfilesCount}
                 </span>
               )}
@@ -3161,32 +3209,32 @@ export default function NairayahRoutesTrackerPage() {
           <button
             type="button"
             onClick={handleToggleLang}
-            className="flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-xl bg-slate-800 border border-slate-700 text-xs font-extrabold text-slate-200 hover:text-white transition cursor-pointer"
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-extrabold transition cursor-pointer ${
+              uiTheme === "light"
+                ? "bg-white/95 hover:bg-white border-sky-200/90 text-slate-700 shadow-sm"
+                : "bg-slate-800 border-slate-700 text-slate-200 hover:text-white"
+            }`}
             title={t.switchLangTitle}
           >
-            <span className="icon-badge icon-badge-blue w-6 h-6">
-              <Globe className="w-3.5 h-3.5" />
-            </span>
+            <Globe className={`w-3.5 h-3.5 ${uiTheme === "light" ? "text-blue-600" : "text-sky-400"}`} />
             <span>{t.langToggleLabel}</span>
           </button>
 
           <button
             type="button"
             onClick={handleToggleTheme}
-            className="flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-xl bg-slate-800 border border-slate-700 text-xs font-extrabold text-slate-200 hover:text-white transition cursor-pointer"
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-extrabold transition cursor-pointer ${
+              uiTheme === "light"
+                ? "bg-white/95 hover:bg-white border-sky-200/90 text-slate-700 shadow-sm"
+                : "bg-slate-800 border-slate-700 text-slate-200 hover:text-white"
+            }`}
             title={uiTheme === "light" ? t.switchToDark : t.switchToLight}
           >
-            <span
-              className={`icon-badge w-6 h-6 ${
-                uiTheme === "light" ? "icon-badge-indigo" : "icon-badge-amber"
-              }`}
-            >
-              {uiTheme === "light" ? (
-                <Moon className="w-3.5 h-3.5" />
-              ) : (
-                <Sun className="w-3.5 h-3.5" />
-              )}
-            </span>
+            {uiTheme === "light" ? (
+              <Moon className="w-3.5 h-3.5 text-indigo-600" />
+            ) : (
+              <Sun className="w-3.5 h-3.5 text-amber-400" />
+            )}
             <span className="hidden sm:inline">
               {uiTheme === "light" ? t.darkMode : t.lightMode}
             </span>
@@ -3196,10 +3244,10 @@ export default function NairayahRoutesTrackerPage() {
             <button
               type="button"
               onClick={handleEnablePushAlerts}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-xs font-extrabold text-amber-200 hover:text-white transition cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 border border-amber-300 text-xs font-extrabold !text-white shadow-sm transition cursor-pointer"
               title={t.enableAlertsBtn}
             >
-              <Bell className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+              <Bell className="w-3.5 h-3.5 text-white animate-pulse" />
               <span className="hidden sm:inline">{t.enableAlertsBtn}</span>
             </button>
           )}
@@ -3207,9 +3255,13 @@ export default function NairayahRoutesTrackerPage() {
           <button
             type="button"
             onClick={() => setSoundMuted((v) => !v)}
-            className={`relative p-2 rounded-xl border transition cursor-pointer ${
+            className={`relative p-2 rounded-full border transition cursor-pointer ${
               soundMuted
-                ? "bg-slate-900 border-slate-800 text-slate-500"
+                ? uiTheme === "light"
+                  ? "bg-slate-100 border-slate-200 text-slate-400"
+                  : "bg-slate-900 border-slate-800 text-slate-500"
+                : uiTheme === "light"
+                ? "bg-white/95 hover:bg-white border-sky-200/90 text-slate-700 shadow-sm"
                 : "bg-slate-800 border-slate-700 text-amber-300 hover:text-white"
             }`}
             title={soundMuted ? t.soundMuted : t.soundActive}
@@ -3221,28 +3273,28 @@ export default function NairayahRoutesTrackerPage() {
             )}
             {notifPermission === "granted" && !soundMuted && (
               <span
-                className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border border-slate-900 ${
-                  pushSubscribed ? "bg-emerald-400" : "bg-sky-400"
+                className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border border-white ${
+                  pushSubscribed ? "bg-emerald-500" : "bg-sky-500"
                 }`}
               />
             )}
           </button>
 
           {!pwa.isInstalled && !pwa.dismissed && (
-            <div className="flex items-center rounded-xl bg-red-600/15 border border-red-500/40 overflow-hidden">
+            <div className="flex items-center rounded-full bg-rose-500/15 border border-rose-400/40 overflow-hidden">
               <button
                 type="button"
                 onClick={pwa.triggerInstall}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-red-200 hover:bg-red-600/25 transition cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-600 dark:text-red-200 hover:bg-rose-500/20 transition cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5 text-red-400" />
+                <Download className="w-3.5 h-3.5 text-rose-500" />
                 <span className="hidden sm:inline">{t.addToHome}</span>
                 <span className="sm:hidden">{t.installShort}</span>
               </button>
               <button
                 type="button"
                 onClick={() => pwa.setDismissed(true)}
-                className="px-1.5 py-1.5 text-red-300/70 hover:text-white cursor-pointer"
+                className="px-2 py-1.5 text-rose-400 hover:text-rose-600 cursor-pointer"
                 aria-label="Dismiss install banner"
               >
                 <X className="w-3 h-3" />
@@ -3250,27 +3302,29 @@ export default function NairayahRoutesTrackerPage() {
             </div>
           )}
 
-          <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#061128]/90 border border-sky-400/30 shadow-[0_0_12px_rgba(56,189,248,0.12)]">
-            <span className="text-xs font-semibold text-slate-100 max-w-[165px] truncate">
+          <div
+            className={`hidden md:flex items-center gap-2 pl-3 pr-1.5 py-1 rounded-full border ${
+              uiTheme === "light"
+                ? "bg-white/95 border-sky-200/90 shadow-sm"
+                : "bg-[#061128]/90 border-sky-400/30 shadow-[0_0_12px_rgba(56,189,248,0.12)]"
+            }`}
+          >
+            <span className="text-xs font-semibold text-slate-100 max-w-[155px] truncate">
               {currentUser.email}
             </span>
-            <span
-              className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
-                currentUser.role === "admin"
-                  ? "bg-red-500/25 text-red-200 border border-red-400/40"
-                  : currentUser.role === "safety"
-                  ? "bg-amber-500/25 text-amber-200 border border-amber-400/40"
-                  : "bg-sky-500/25 text-sky-200 border border-sky-400/40"
-              }`}
-            >
-              {translateRoleLabel(currentUser.role, uiLang)}
+            <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#2563eb] to-[#1e40af] !text-white text-xs font-black flex items-center justify-center shadow-sm uppercase">
+              {(currentUser.full_name || currentUser.email || "U").charAt(0)}
             </span>
           </div>
 
           <button
             type="button"
             onClick={handleSignOut}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition cursor-pointer"
+            className={`p-2 rounded-full border transition cursor-pointer ${
+              uiTheme === "light"
+                ? "bg-white/95 hover:bg-rose-50 border-sky-200/90 text-slate-600 hover:text-rose-600 shadow-sm"
+                : "bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-300 hover:text-white"
+            }`}
             title={t.signOut}
             aria-label={t.signOut}
           >
@@ -3485,7 +3539,7 @@ export default function NairayahRoutesTrackerPage() {
       {/* =====================================================================
           MAIN WORKSPACE
          ===================================================================== */}
-      <div className="flex-1 flex flex-col-reverse lg:flex-row min-h-0 relative">
+      <div className="flex-1 flex flex-col-reverse lg:flex-row min-h-0 relative lg:p-3 lg:gap-3">
         {/* Backdrop for slide-over drawer in immersive landscape/fullscreen mode */}
         {isImmersiveMap && mobilePanelOpen && (
           <div
@@ -3502,7 +3556,7 @@ export default function NairayahRoutesTrackerPage() {
               ? mobilePanelOpen
                 ? "fixed inset-y-0 left-0 z-40 w-[330px] max-w-[88vw] cmd-panel backdrop-blur-md border-r border-sky-500/30 flex flex-col shadow-2xl"
                 : "hidden"
-              : `shrink-0 cmd-panel backdrop-blur-md border-t lg:border-t-0 lg:border-r w-full lg:w-[385px] flex flex-col transition-all z-20 ${
+              : `shrink-0 cmd-panel backdrop-blur-md border-t lg:border lg:rounded-3xl w-full lg:w-[355px] flex flex-col transition-all z-20 overflow-hidden ${
                   mobilePanelOpen
                     ? "max-h-[48vh] lg:max-h-none"
                     : "max-h-12 lg:max-h-none"
@@ -4183,16 +4237,23 @@ export default function NairayahRoutesTrackerPage() {
                 <button
                   type="button"
                   onClick={handleToggleTriggerEmergency}
-                  className={`w-full flex items-center justify-center gap-2 py-3 px-3 rounded-xl border text-xs font-extrabold shadow-lg transition cursor-pointer ${
+                  className={`w-full flex items-center justify-between gap-2 py-3.5 px-4 rounded-2xl border text-xs font-extrabold transition cursor-pointer ${
                     isTriggeringEmergency
-                      ? "bg-rose-600 border-white text-white animate-pulse"
-                      : "bg-red-600 hover:bg-red-500 border-red-300/60 text-white"
+                      ? "bg-gradient-to-r from-[#ff2a44] to-[#dc143c] border-white !text-white shadow-[0_8px_24px_rgba(244,63,94,0.5)] animate-pulse"
+                      : "bg-gradient-to-r from-[#ff2a44] via-[#f4243e] to-[#dc143c] hover:from-[#ff3b53] hover:to-[#e11d48] border-rose-300/60 !text-white shadow-[0_8px_22px_rgba(225,29,72,0.38)]"
                   }`}
                 >
-                  <Siren className="w-4 h-4" />
-                  {isTriggeringEmergency
-                    ? t.tapEmergencyOnMap
-                    : t.triggerEmergencyBtn}
+                  <span className="flex items-center gap-2.5 text-left">
+                    <span className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                      <Siren className="w-4 h-4 text-white" />
+                    </span>
+                    <span className="leading-snug">
+                      {isTriggeringEmergency
+                        ? t.tapEmergencyOnMap
+                        : t.triggerEmergencyBtn}
+                    </span>
+                  </span>
+                  <span className="text-base font-black text-white/80">›</span>
                 </button>
 
                 {isPickingAlternate ? (
@@ -4261,21 +4322,21 @@ export default function NairayahRoutesTrackerPage() {
                     </button>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
                       onClick={handleToggleDropBlockPin}
-                      className="flex items-center justify-center gap-1.5 py-2.5 px-2.5 rounded-xl bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-200 text-xs font-bold transition cursor-pointer"
+                      className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-[#1e1b4b] to-[#312e81] hover:from-[#312e81] hover:to-[#3730a3] border border-indigo-400/40 !text-white text-xs font-extrabold shadow-[0_6px_16px_rgba(30,27,75,0.28)] transition cursor-pointer"
                     >
-                      <Ban className="w-4 h-4 text-red-400" />
+                      <Ban className="w-4 h-4 text-rose-400" />
                       {t.dropRoadblock}
                     </button>
                     <button
                       type="button"
                       onClick={handleToggleDrawAltRoute}
-                      className="flex items-center justify-center gap-1.5 py-2.5 px-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-200 text-xs font-bold transition cursor-pointer"
+                      className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-[#059669] to-[#10b981] hover:from-[#047857] hover:to-[#059669] border border-emerald-300/50 !text-white text-xs font-extrabold shadow-[0_6px_16px_rgba(5,150,105,0.32)] transition cursor-pointer"
                     >
-                      <Route className="w-4 h-4 text-emerald-400" />
+                      <Route className="w-4 h-4 text-white" />
                       {t.drawAltRoute}
                     </button>
                   </div>
@@ -4490,12 +4551,12 @@ export default function NairayahRoutesTrackerPage() {
                             )}
                         </div>
                         <span
-                          className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 ${
+                          className={`text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full shrink-0 ${
                             edge.status === "closed"
-                              ? "bg-red-500/20 text-red-300"
+                              ? "bg-rose-600 !text-white shadow-sm"
                               : edge.status === "caution"
-                              ? "bg-amber-500/20 text-amber-300"
-                              : "bg-emerald-500/20 text-emerald-300"
+                              ? "bg-amber-500 !text-white shadow-sm"
+                              : "bg-emerald-500 !text-white shadow-sm"
                           }`}
                         >
                           {edge.status === "closed"
@@ -4512,26 +4573,43 @@ export default function NairayahRoutesTrackerPage() {
                 {/* Active Dropped Roadblocks */}
                 {blockPins.length > 0 && (
                   <div className="space-y-2">
-                    <p className="text-xs font-bold uppercase tracking-wider text-red-400">
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-rose-600 flex items-center gap-1.5">
+                      <Ban className="w-3.5 h-3.5 text-rose-500" />
                       {t.droppedRoadblockPoints} ({blockPins.length})
                     </p>
                     {blockPins.map((pin) => (
                       <div
                         key={pin.id}
-                        className="rounded-xl bg-red-950/35 border border-red-500/35 p-2.5 flex items-start justify-between gap-2"
+                        className={`rounded-2xl border p-3 flex items-start justify-between gap-2 ${
+                          uiTheme === "light"
+                            ? "bg-rose-50 border-rose-200 shadow-sm"
+                            : "bg-red-950/35 border-red-500/35"
+                        }`}
                       >
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-red-200 truncate">
+                          <p
+                            className={`text-xs font-extrabold truncate ${
+                              uiTheme === "light" ? "text-slate-900" : "text-red-200"
+                            }`}
+                          >
                             {translateRoadName(pin.road_name, uiLang)}
                           </p>
-                          <p className="text-[11px] text-slate-300">
+                          <p
+                            className={`text-[11px] ${
+                              uiTheme === "light" ? "text-slate-600" : "text-slate-300"
+                            }`}
+                          >
                             {translatePresetText(pin.reason, uiLang)}
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => handleDeleteBlockPin(pin.id)}
-                          className="p-1.5 rounded-lg text-emerald-300 hover:bg-emerald-600/20 cursor-pointer shrink-0"
+                          className={`p-1.5 rounded-lg cursor-pointer shrink-0 transition ${
+                            uiTheme === "light"
+                              ? "text-rose-600 hover:bg-rose-100"
+                              : "text-emerald-300 hover:bg-emerald-600/20"
+                          }`}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -4825,8 +4903,8 @@ export default function NairayahRoutesTrackerPage() {
         </aside>
 
         {/* INTERACTIVE ZOOM/PAN SITE MAP */}
-        <main className={`flex-1 min-h-0 relative ${isImmersiveMap ? "p-0" : "p-1 sm:p-2.5"}`}>
-          <div className={`w-full h-full overflow-hidden cmd-map-frame relative ${isImmersiveMap ? "rounded-none border-0" : "rounded-2xl"}`}>
+        <main className={`flex-1 min-h-0 relative ${isImmersiveMap ? "p-0" : "p-1 sm:p-2 lg:p-0"}`}>
+          <div className={`w-full h-full overflow-hidden cmd-map-frame relative ${isImmersiveMap ? "rounded-none border-0" : "rounded-2xl lg:rounded-3xl"}`}>
           {activeLayout ? (
             <SiteMap
               layout={activeLayout}

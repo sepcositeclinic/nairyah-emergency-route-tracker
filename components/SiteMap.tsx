@@ -720,14 +720,22 @@ export default function SiteMap({
             )}
 
             {/* Floating Fullscreen / Zoom / Reset Controls */}
-            <div className="absolute top-2 right-2 sm:top-3 sm:right-3 z-20 flex flex-col gap-1.5">
+            <div
+              className={`absolute top-2 right-2 sm:top-3 sm:right-3 z-20 flex flex-col gap-1.5 p-1.5 rounded-2xl backdrop-blur-md transition-colors ${
+                mapTheme === "light"
+                  ? "bg-white/90 border border-sky-200/90 shadow-[0_8px_24px_rgba(30,64,175,0.14)]"
+                  : "bg-[#061026]/80 border border-sky-400/25 shadow-lg"
+              }`}
+            >
               {onToggleFullscreen && (
                 <button
                   type="button"
                   onClick={onToggleFullscreen}
-                  className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border flex items-center justify-center shadow-lg backdrop-blur-md cursor-pointer transition ${
+                  className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center shadow-sm cursor-pointer transition ${
                     isMapFullscreen
-                      ? "bg-sky-600 hover:bg-sky-500 border-sky-300 text-white shadow-[0_0_16px_rgba(56,189,248,0.5)]"
+                      ? "bg-sky-600 hover:bg-sky-500 border-sky-300 text-white"
+                      : mapTheme === "light"
+                      ? "bg-[#1d4ed8] hover:bg-[#1e40af] border-blue-400/40 text-white"
                       : "bg-[#07132c]/95 hover:bg-[#0d2149] border-sky-400/55 text-sky-200 hover:text-white"
                   }`}
                   title={isMapFullscreen ? t.exitFullscreen : t.enterFullscreen}
@@ -743,7 +751,11 @@ export default function SiteMap({
               <button
                 type="button"
                 onClick={() => zoomIn()}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#07132c]/90 hover:bg-[#0d2149] border border-sky-400/35 text-sky-100 hover:text-white flex items-center justify-center shadow-lg backdrop-blur-md cursor-pointer transition"
+                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center shadow-sm cursor-pointer transition ${
+                  mapTheme === "light"
+                    ? "bg-[#1d4ed8] hover:bg-[#1e40af] border-blue-400/40 text-white"
+                    : "bg-[#07132c]/90 hover:bg-[#0d2149] border-sky-400/35 text-sky-100 hover:text-white"
+                }`}
                 title={t.zoomIn}
                 aria-label={t.zoomIn}
               >
@@ -752,7 +764,11 @@ export default function SiteMap({
               <button
                 type="button"
                 onClick={() => zoomOut()}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#07132c]/90 hover:bg-[#0d2149] border border-sky-400/35 text-sky-100 hover:text-white flex items-center justify-center shadow-lg backdrop-blur-md cursor-pointer transition"
+                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center shadow-sm cursor-pointer transition ${
+                  mapTheme === "light"
+                    ? "bg-[#1d4ed8] hover:bg-[#1e40af] border-blue-400/40 text-white"
+                    : "bg-[#07132c]/90 hover:bg-[#0d2149] border-sky-400/35 text-sky-100 hover:text-white"
+                }`}
                 title={t.zoomOut}
                 aria-label={t.zoomOut}
               >
@@ -761,7 +777,11 @@ export default function SiteMap({
               <button
                 type="button"
                 onClick={() => resetTransform()}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#07132c]/90 hover:bg-[#0d2149] border border-sky-400/35 text-sky-100 hover:text-white flex items-center justify-center shadow-lg backdrop-blur-md cursor-pointer transition"
+                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center shadow-sm cursor-pointer transition ${
+                  mapTheme === "light"
+                    ? "bg-[#1d4ed8] hover:bg-[#1e40af] border-blue-400/40 text-white"
+                    : "bg-[#07132c]/90 hover:bg-[#0d2149] border-sky-400/35 text-sky-100 hover:text-white"
+                }`}
                 title={t.resetZoom}
                 aria-label={t.resetZoom}
               >
