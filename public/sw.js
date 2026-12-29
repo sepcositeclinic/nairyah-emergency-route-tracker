@@ -1,4 +1,4 @@
-const CACHE_NAME = "nairayah-1-routes-v17";
+const CACHE_NAME = "nairayah-1-routes-v18";
 const NAVIGATION_TIMEOUT_MS = 4000;
 const PRECACHE_URLS = [
   "./",
@@ -39,6 +39,79 @@ self.addEventListener("activate", (event) => {
         )
       )
       .then(() => self.clients.claim())
+  );
+});
+
+// ============================================================================
+// BACKGROUND / CLOSED-APP WEB PUSH NOTIFICATIONS (Emergency & Road Closures)
+// ============================================================================
+self.addEventListener("push", (event) => {
+  let data = {
+    type: "road_closure",
+    title: "Nairyah-1 ERT Update",
+    body: "A live site road or emergency update was posted.",
+    tag: "nairyah-alert",
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      data = { ...data, ...parsed };
+    } catch {
+      try {
+        data.body = event.data.text();
+      } catch {
+        // Keep default body
+      }
+    }
+  }
+
+  const isEmergency = data.type === "emergency";
+  const targetUrl = isEmergency ? "./?emergency=1" : "./";
+
+  const options = {
+    body: data.body,
+    icon: "./icons/icon-192.png",
+    badge: "./icons/icon-192.png",
+    tag: data.tag || `${data.type}-${Date.now()}`,
+    renotify: true,
+    requireInteraction: isEmergency,
+    silent: false,
+    vibrate: isEmergency
+      ? [400, 150, 400, 150, 400, 150, 400]
+      : [150, 80, 150],
+    data: {
+      type: data.type,
+      url: targetUrl,
+    },
+  };
+
+  event.waitUntil(self.registration.showNotification(data.title, options));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const notifData = event.notification.data || {};
+  const targetUrl = new URL(notifData.url || "./", self.registration.scope).href;
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clientList) => {
+        for (const client of clientList) {
+          if (client.url.startsWith(self.registration.scope) && "focus" in client) {
+            client.postMessage({
+              type: "NOTIFICATION_CLICK",
+              alertType: notifData.type || "road_closure",
+            });
+            return client.focus();
+          }
+        }
+        if (self.clients.openWindow) {
+          return self.clients.openWindow(targetUrl);
+        }
+        return undefined;
+      })
   );
 });
 

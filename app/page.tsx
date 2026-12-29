@@ -73,6 +73,12 @@ import {
   translateRoleLabel,
 } from "@/lib/locationNames";
 import {
+  dispatchRemotePush,
+  enableDevicePushNotifications,
+  playRoadNotificationChime,
+  showLocalDeviceNotification,
+} from "@/lib/push";
+import {
   findNearestRoadPoint,
   findRouteToAnyPoint,
   findShortestOpenRoute,
@@ -416,6 +422,12 @@ export default function NairayahRoutesTrackerPage() {
   const [isSeedingDefaultMap, setIsSeedingDefaultMap] = useState(false);
   const autoSeedAttemptedRef = useRef(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [notifPermission, setNotifPermission] = useState<
+    NotificationPermission | "unsupported"
+  >("default");
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const prevEdgeStatusRef = useRef<Map<string, RoadStatus> | null>(null);
+  const prevPinIdsRef = useRef<Set<string> | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -1072,27 +1084,183 @@ export default function NairayahRoutesTrackerPage() {
     setActiveRouteDisplay("auto");
     setMobilePanelOpen(true);
 
-    // 2. Browser desktop/mobile notification if permitted
-    if (
-      typeof window !== "undefined" &&
-      "Notification" in window &&
-      Notification.permission === "granted"
-    ) {
-      try {
-        new Notification(`EMERGENCY ALARM: ${brandNew.location_name}`, {
-          body: `${brandNew.emergency_type}${
-            brandNew.note ? ` — ${brandNew.note}` : ""
-          } (Reported by ${brandNew.created_by_email})`,
-        });
-      } catch {
-        // Ignore browser notification errors
-      }
-    }
+    // 2. Device OS notification via Service Worker (works on mobile PWAs & desktop)
+    showLocalDeviceNotification({
+      kind: "emergency",
+      title: `EMERGENCY ALARM: ${brandNew.location_name}`,
+      body: `${brandNew.emergency_type}${
+        brandNew.note ? ` — ${brandNew.note}` : ""
+      } (Reported by ${brandNew.created_by_email})`,
+      tag: `emergency-${brandNew.id}`,
+    });
 
     showToast(
       `EMERGENCY ALARM at ${brandNew.location_name} — Siren sounding until acknowledged!`
     );
   }, [emergencyAlerts, receivesEmergencyAlarm, showToast]);
+
+  // LIVE ROAD CLOSURE & REOPEN NOTIFICATIONS (normal notification chime + OS notification)
+  useEffect(() => {
+    if (!currentUser || currentUser.status !== "approved") return;
+
+    // First load: seed baseline without firing notifications
+    if (prevEdgeStatusRef.current === null) {
+      if (edges.length > 0) {
+        const baseline = new Map<string, RoadStatus>();
+        for (const e of edges) baseline.set(e.id, e.status);
+        prevEdgeStatusRef.current = baseline;
+      }
+      return;
+    }
+
+    const prevMap = prevEdgeStatusRef.current;
+    const changedEdges: { edge: RoadEdge; prev: RoadStatus }[] = [];
+    for (const e of edges) {
+      const prevStatus = prevMap.get(e.id);
+      if (prevStatus && prevStatus !== e.status) {
+        changedEdges.push({ edge: e, prev: prevStatus });
+      }
+    }
+
+    const nextMap = new Map<string, RoadStatus>();
+    for (const e of edges) nextMap.set(e.id, e.status);
+    prevEdgeStatusRef.current = nextMap;
+
+    if (changedEdges.length === 0) return;
+
+    // Summarize if multiple edges changed together (e.g., junction closure/reopen)
+    const first = changedEdges[0].edge;
+    const isReopened = first.status === "open";
+    const isCaution = first.status === "caution";
+    const actor = first.updated_by_email || "Safety Team";
+    const countSuffix =
+      changedEdges.length > 1 ? ` (+${changedEdges.length - 1} more)` : "";
+    const title = isReopened
+      ? `Road Reopened: ${first.road_name}${countSuffix}`
+      : isCaution
+      ? `Road Caution: ${first.road_name}${countSuffix}`
+      : `Road Closed: ${first.road_name}${countSuffix}`;
+    const body = isReopened
+      ? `Reopened by ${actor}`
+      : `${first.reason || "Blocked by Site Safety"} (${
+          isCaution ? "Caution" : "Closed"
+        } by ${actor})`;
+
+    if (!soundMuted) {
+      playRoadNotificationChime();
+    }
+    showLocalDeviceNotification({
+      kind: isReopened ? "road_reopened" : "road_closure",
+      title,
+      body,
+      tag: `road-${first.id}-${first.status}`,
+    });
+  }, [edges, currentUser, soundMuted]);
+
+  // LIVE ROADBLOCK PIN NOTIFICATIONS (placed or cleared)
+  useEffect(() => {
+    if (!currentUser || currentUser.status !== "approved") return;
+
+    if (prevPinIdsRef.current === null) {
+      prevPinIdsRef.current = new Set(blockPins.map((p) => p.id));
+      return;
+    }
+
+    const prevIds = prevPinIdsRef.current;
+    const added = blockPins.find((p) => !prevIds.has(p.id));
+    const removed = prevIds.size > blockPins.length && !added;
+    prevPinIdsRef.current = new Set(blockPins.map((p) => p.id));
+
+    if (added) {
+      if (!soundMuted) playRoadNotificationChime();
+      showLocalDeviceNotification({
+        kind: "road_closure",
+        title: `Roadblock Placed: ${added.road_name}`,
+        body: `${added.reason} (By ${added.created_by_email})`,
+        tag: `pin-${added.id}`,
+      });
+    } else if (removed) {
+      if (!soundMuted) playRoadNotificationChime();
+      showLocalDeviceNotification({
+        kind: "road_reopened",
+        title: "Roadblock Cleared — Road Reopened",
+        body: "A roadblock pin was cleared on the site map.",
+        tag: `pin-cleared-${Date.now()}`,
+      });
+    }
+  }, [blockPins, currentUser, soundMuted]);
+
+  // SYNC NOTIFICATION PERMISSION + AUTO-SUBSCRIBE TO WEB PUSH FOR CLOSED-APP ALERTS
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!("Notification" in window)) {
+      setNotifPermission("unsupported");
+      return;
+    }
+    setNotifPermission(Notification.permission);
+
+    if (
+      currentUser &&
+      currentUser.status === "approved" &&
+      !isDemoMode &&
+      Notification.permission === "granted"
+    ) {
+      enableDevicePushNotifications(
+        currentUser.id,
+        currentUser.role,
+        getSupabaseBrowserClient(),
+        false
+      ).then((res) => {
+        setNotifPermission(res.permission);
+        setPushSubscribed(res.subscribedToServerPush);
+      });
+    }
+  }, [currentUser, isDemoMode]);
+
+  // WAKE UP EMERGENCY ALARM IF USER TAPPED A BACKGROUND PUSH NOTIFICATION
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === "NOTIFICATION_CLICK") {
+        if (event.data.alertType === "emergency") {
+          resumeEmergencySirenContext();
+          setMobilePanelOpen(true);
+        }
+      }
+    };
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("message", handleSwMessage);
+    }
+    return () => {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.removeEventListener("message", handleSwMessage);
+      }
+    };
+  }, []);
+
+  const handleEnablePushAlerts = async () => {
+    if (!currentUser) return;
+    const res = await enableDevicePushNotifications(
+      currentUser.id,
+      currentUser.role,
+      isDemoMode ? null : getSupabaseBrowserClient(),
+      true
+    );
+    setNotifPermission(res.permission);
+    setPushSubscribed(res.subscribedToServerPush);
+    if (res.permission === "granted") {
+      playRoadNotificationChime();
+      showToast(
+        res.subscribedToServerPush
+          ? "Background push alerts enabled — you will be notified even when the app is closed!"
+          : "Device notifications enabled for road closures and emergencies!"
+      );
+    } else if (res.permission === "denied") {
+      showToast(
+        "Notifications are blocked in browser settings — please allow notifications for this site."
+      );
+    }
+  };
 
   // CONTINUOUS 1-MINUTE+ EMERGENCY SIREN LOOP until acknowledged, resolved, or muted (Medical & Admins only)
   useEffect(() => {
@@ -1463,6 +1631,16 @@ export default function NairayahRoutesTrackerPage() {
       const supabase = getSupabaseBrowserClient();
       if (supabase) {
         await supabase.from("emergency_alerts").insert(newAlert);
+        dispatchRemotePush(supabase, {
+          type: "emergency",
+          title: `EMERGENCY ALARM: ${newAlert.location_name}`,
+          body: `${newAlert.emergency_type}${
+            newAlert.note ? ` — ${newAlert.note}` : ""
+          } (Reported by ${newAlert.created_by_email})`,
+          tag: `emergency-${newAlert.id}`,
+          targetRoles: ["medical", "admin"],
+          senderUserId: currentUser.id,
+        });
       }
     }
 
@@ -1652,6 +1830,14 @@ export default function NairayahRoutesTrackerPage() {
       const supabase = getSupabaseBrowserClient();
       if (supabase) {
         await supabase.from("road_block_pins").insert(newPin);
+        dispatchRemotePush(supabase, {
+          type: "road_closure",
+          title: `Roadblock Placed: ${newPin.road_name}`,
+          body: `${newPin.reason} (By ${newPin.created_by_email})`,
+          tag: `pin-${newPin.id}`,
+          targetRoles: ["medical", "safety", "admin"],
+          senderUserId: currentUser.id,
+        });
       }
     }
 
@@ -1663,11 +1849,20 @@ export default function NairayahRoutesTrackerPage() {
 
   const handleDeleteBlockPin = async (pinId: string) => {
     const actor = getActorName(currentUser);
+    const targetPin = allBlockPins.find((p) => p.id === pinId);
     setAllBlockPins((prev) => prev.filter((p) => p.id !== pinId));
     if (!isDemoMode) {
       const supabase = getSupabaseBrowserClient();
       if (supabase) {
         await supabase.from("road_block_pins").delete().eq("id", pinId);
+        dispatchRemotePush(supabase, {
+          type: "road_reopened",
+          title: `Road Reopened: ${targetPin?.road_name || "Site Road"}`,
+          body: `Roadblock cleared by ${actor}`,
+          tag: `pin-cleared-${pinId}`,
+          targetRoles: ["medical", "safety", "admin"],
+          senderUserId: currentUser?.id,
+        });
       }
     }
     showToast(`Roadblock cleared — road reopened by ${actor}!`);
@@ -1776,6 +1971,24 @@ export default function NairayahRoutesTrackerPage() {
             updated_at: updatedAt,
           })
           .eq("id", selectedEdge.id);
+        dispatchRemotePush(supabase, {
+          type: edgeStatusDraft === "open" ? "road_reopened" : "road_closure",
+          title:
+            edgeStatusDraft === "open"
+              ? `Road Reopened: ${selectedEdge.road_name}`
+              : edgeStatusDraft === "caution"
+              ? `Road Caution: ${selectedEdge.road_name}`
+              : `Road Closed: ${selectedEdge.road_name}`,
+          body:
+            edgeStatusDraft === "open"
+              ? `Reopened by ${actorName}`
+              : `${cleanedReason || "Blocked by Site Safety"} (${
+                  edgeStatusDraft === "caution" ? "Caution" : "Closed"
+                } by ${actorName})`,
+          tag: `edge-${selectedEdge.id}-${edgeStatusDraft}`,
+          targetRoles: ["medical", "safety", "admin"],
+          senderUserId: currentUser.id,
+        });
       }
     }
 
@@ -1840,6 +2053,24 @@ export default function NairayahRoutesTrackerPage() {
             updated_at: updatedAt,
           })
           .in("id", connectedEdgeIds);
+        dispatchRemotePush(supabase, {
+          type: status === "open" ? "road_reopened" : "road_closure",
+          title:
+            status === "open"
+              ? `Junction Reopened: ${node.label}`
+              : status === "caution"
+              ? `Junction Caution: ${node.label}`
+              : `Junction Closed: ${node.label}`,
+          body:
+            status === "open"
+              ? `Reopened by ${actorName}`
+              : `${cleanedReason || "Blocked by Site Safety"} (${
+                  status === "caution" ? "Caution" : "Closed"
+                } by ${actorName})`,
+          tag: `jct-${node.id}-${status}`,
+          targetRoles: ["medical", "safety", "admin"],
+          senderUserId: currentUser.id,
+        });
       }
     }
 
@@ -2959,10 +3190,22 @@ export default function NairayahRoutesTrackerPage() {
             </span>
           </button>
 
+          {notifPermission !== "granted" && notifPermission !== "unsupported" && (
+            <button
+              type="button"
+              onClick={handleEnablePushAlerts}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-xs font-extrabold text-amber-200 hover:text-white transition cursor-pointer"
+              title={t.enableAlertsBtn}
+            >
+              <Bell className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+              <span className="hidden sm:inline">{t.enableAlertsBtn}</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setSoundMuted((v) => !v)}
-            className={`p-2 rounded-xl border transition cursor-pointer ${
+            className={`relative p-2 rounded-xl border transition cursor-pointer ${
               soundMuted
                 ? "bg-slate-900 border-slate-800 text-slate-500"
                 : "bg-slate-800 border-slate-700 text-amber-300 hover:text-white"
@@ -2973,6 +3216,13 @@ export default function NairayahRoutesTrackerPage() {
               <BellOff className="w-4 h-4" />
             ) : (
               <Bell className="w-4 h-4" />
+            )}
+            {notifPermission === "granted" && !soundMuted && (
+              <span
+                className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border border-slate-900 ${
+                  pushSubscribed ? "bg-emerald-400" : "bg-sky-400"
+                }`}
+              />
             )}
           </button>
 
