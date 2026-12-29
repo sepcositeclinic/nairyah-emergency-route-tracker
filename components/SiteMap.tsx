@@ -1387,40 +1387,40 @@ export default function SiteMap({
                           !pinClosedEdgeIds.has(edge.id) && (
                             <g transform={`translate(${mx}, ${my})`} pointerEvents="none">
                               <circle
-                                r={10.5}
+                                r={6}
                                 fill="#dc2626"
                                 stroke="#ffffff"
-                                strokeWidth={2}
+                                strokeWidth={1.4}
                               />
                               <line
-                                x1={-5}
+                                x1={-2.8}
                                 y1={0}
-                                x2={5}
+                                x2={2.8}
                                 y2={0}
                                 stroke="#ffffff"
-                                strokeWidth={3}
+                                strokeWidth={1.8}
                                 strokeLinecap="round"
                               />
-                              <g transform="translate(0, 17)">
+                              <g transform="translate(0, 10.5)">
                                 <rect
-                                  x={-34}
-                                  y={-7}
-                                  width={68}
-                                  height={13}
-                                  rx={4}
+                                  x={-18}
+                                  y={-4.5}
+                                  width={36}
+                                  height={9}
+                                  rx={3}
                                   fill="#7f1d1d"
-                                  fillOpacity={0.95}
+                                  fillOpacity={0.92}
                                   stroke="#fca5a5"
-                                  strokeWidth={1}
+                                  strokeWidth={0.75}
                                 />
                                 <text
-                                  y={2.3}
+                                  y={1.6}
                                   textAnchor="middle"
                                   fill="#ffffff"
-                                  fontSize={7.5}
+                                  fontSize={5.2}
                                   fontWeight="bold"
                                 >
-                                  ROAD CLOSED
+                                  {uiLang === "zh" ? "封闭" : "CLOSED"}
                                 </text>
                               </g>
                             </g>
@@ -2334,58 +2334,64 @@ export default function SiteMap({
                         className="cursor-pointer"
                       >
                         <circle
-                          r={18}
+                          r={11.5}
                           fill={isClosed ? "#ef4444" : "#f59e0b"}
-                          fillOpacity={0.35}
+                          fillOpacity={0.3}
                           className="animate-pulse-ring"
                         />
                         <circle
-                          r={12.5}
+                          r={7.5}
                           fill={isClosed ? "#dc2626" : "#d97706"}
                           stroke="#ffffff"
-                          strokeWidth={2.5}
+                          strokeWidth={1.6}
                         />
                         {isClosed ? (
                           <line
-                            x1={-6}
+                            x1={-3.5}
                             y1={0}
-                            x2={6}
+                            x2={3.5}
                             y2={0}
                             stroke="#ffffff"
-                            strokeWidth={3.4}
+                            strokeWidth={2.2}
                             strokeLinecap="round"
                           />
                         ) : (
                           <text
-                            y={4.5}
+                            y={3}
                             textAnchor="middle"
                             fill="#ffffff"
-                            fontSize={13}
+                            fontSize={9}
                             fontWeight="bold"
                           >
                             !
                           </text>
                         )}
-                        <g transform="translate(0, 21)">
+                        <g transform="translate(0, 13.5)">
                           <rect
-                            x={-41}
-                            y={-8}
-                            width={82}
-                            height={15}
-                            rx={5}
+                            x={-24}
+                            y={-5}
+                            width={48}
+                            height={10}
+                            rx={3.5}
                             fill={isClosed ? "#7f1d1d" : "#78350f"}
-                            fillOpacity={0.95}
+                            fillOpacity={0.92}
                             stroke={isClosed ? "#fca5a5" : "#fcd34d"}
-                            strokeWidth={1}
+                            strokeWidth={0.8}
                           />
                           <text
-                            y={2.5}
+                            y={1.8}
                             textAnchor="middle"
                             fill="#ffffff"
-                            fontSize={8}
+                            fontSize={5.6}
                             fontWeight="bold"
                           >
-                            {isClosed ? "ROAD BLOCKED" : "ROAD CAUTION"}
+                            {isClosed
+                              ? uiLang === "zh"
+                                ? "已封路"
+                                : "BLOCKED"
+                              : uiLang === "zh"
+                              ? "慢行"
+                              : "CAUTION"}
                           </text>
                         </g>
                       </g>
