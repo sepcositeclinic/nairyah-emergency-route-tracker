@@ -220,6 +220,8 @@ export const UI_STRINGS = {
     cancelClosure: "Cancel Closure",
     altRoute: "Alt Route",
     cancelAlt: "Cancel Alt",
+    addJunction: "Add Junction",
+    cancelJunction: "Cancel Junction",
     showNames: "Show Names",
     hideNames: "Hide Names",
     darkMap: "Dark Map",
@@ -228,6 +230,8 @@ export const UI_STRINGS = {
     switchMapToLight: "Switch map to light view",
     bannerEmergency:
       "Tap the EXACT emergency point on the map — Medical Team will be alerted & routed automatically.",
+    bannerAddJunction:
+      "Tap any road or open space on the map to add a clickable Junction.",
     bannerRoadblock:
       "Tap anywhere on any road or site area to place a roadblock point.",
     bannerAltRoutePrefix: "Tap points on the map to draw an alternative route",
@@ -553,6 +557,8 @@ export const UI_STRINGS = {
     cancelClosure: "取消封路",
     altRoute: "备选路线",
     cancelAlt: "取消绘制",
+    addJunction: "添加路口",
+    cancelJunction: "取消路口",
     showNames: "显示地名",
     hideNames: "隐藏地名",
     darkMap: "深色地图",
@@ -561,6 +567,7 @@ export const UI_STRINGS = {
     switchMapToLight: "切换为浅色地图",
     bannerEmergency:
       "请点击地图上具体的应急位置 — 系统将立即向医疗团队发出警报并自动规划路线。",
+    bannerAddJunction: "点击地图上任意道路或空白处添加可点击路口。",
     bannerRoadblock: "点击地图上任意道路或区域以放置封路标记点。",
     bannerAltRoutePrefix: "依次点击地图上的点位以绘制备选路线",
     bannerGoAnywhere:

@@ -395,6 +395,9 @@ export default function NairayahRoutesTrackerPage() {
   const [draftCustomAltZoneId, setDraftCustomAltZoneId] = useState("");
   const [draftCustomAltNote, setDraftCustomAltNote] = useState("");
 
+  // Universal Feature 3: Quick Add Junction (Safety & Admin)
+  const [isAddingJunction, setIsAddingJunction] = useState(false);
+
   // Safety mode segment state
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [edgeStatusDraft, setEdgeStatusDraft] = useState<RoadStatus>("open");
@@ -1776,6 +1779,23 @@ export default function NairayahRoutesTrackerPage() {
     showToast("Routed to nearest open road drop-off point.");
   };
 
+  const handleToggleAddJunction = () => {
+    setIsAddingJunction((prev) => {
+      const next = !prev;
+      if (next) {
+        setIsTriggeringEmergency(false);
+        setPendingEmergencyDraft(null);
+        setIsPickingAnyDestination(false);
+        setIsDroppingBlockPin(false);
+        setPendingBlockDraft(null);
+        setIsDrawingAltRoute(false);
+        setDraftAltWaypoints([]);
+        showToast("Tap any road or open space on the map to add a clickable Junction.");
+      }
+      return next;
+    });
+  };
+
   const handleToggleDropBlockPin = () => {
     setIsDroppingBlockPin((prev) => {
       const next = !prev;
@@ -1785,6 +1805,7 @@ export default function NairayahRoutesTrackerPage() {
         setIsPickingAnyDestination(false);
         setIsDrawingAltRoute(false);
         setDraftAltWaypoints([]);
+        setIsAddingJunction(false);
         setPendingBlockDraft(null);
         showToast("Tap any point on a road or area to drop a roadblock.");
       } else {
@@ -2166,15 +2187,20 @@ export default function NairayahRoutesTrackerPage() {
     showToast("Reverted last map edit.");
   };
 
-  const handleMapAddNode = async (xPercent: number, yPercent: number) => {
+  const handleMapAddNode = async (
+    xPercent: number,
+    yPercent: number,
+    overrideNodeType?: "clinic" | "zone" | "intersection"
+  ) => {
     if (!activeLayout) return;
 
     const nodeType =
-      editorTool === "add_clinic"
+      overrideNodeType ??
+      (editorTool === "add_clinic"
         ? "clinic"
         : editorTool === "add_zone"
         ? "zone"
-        : "intersection";
+        : "intersection");
 
     const existingJunctionCount = nodes.filter(
       (n) => n.node_type === "intersection"
@@ -4409,22 +4435,36 @@ export default function NairayahRoutesTrackerPage() {
                     </button>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handleToggleDropBlockPin}
+                        className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-[#1e1b4b] to-[#312e81] hover:from-[#312e81] hover:to-[#3730a3] border border-indigo-400/40 !text-white text-xs font-extrabold shadow-[0_6px_16px_rgba(30,27,75,0.28)] transition cursor-pointer"
+                      >
+                        <Ban className="w-4 h-4 text-rose-400" />
+                        {t.dropRoadblock}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleToggleDrawAltRoute}
+                        className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-[#059669] to-[#10b981] hover:from-[#047857] hover:to-[#059669] border border-emerald-300/50 !text-white text-xs font-extrabold shadow-[0_6px_16px_rgba(5,150,105,0.32)] transition cursor-pointer"
+                      >
+                        <Route className="w-4 h-4 text-white" />
+                        {t.drawAltRoute}
+                      </button>
+                    </div>
                     <button
                       type="button"
-                      onClick={handleToggleDropBlockPin}
-                      className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-[#1e1b4b] to-[#312e81] hover:from-[#312e81] hover:to-[#3730a3] border border-indigo-400/40 !text-white text-xs font-extrabold shadow-[0_6px_16px_rgba(30,27,75,0.28)] transition cursor-pointer"
+                      onClick={handleToggleAddJunction}
+                      className={`w-full flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl border !text-white text-xs font-extrabold transition cursor-pointer ${
+                        isAddingJunction
+                          ? "bg-purple-600 border-white ring-2 ring-purple-300 animate-pulse shadow-[0_6px_18px_rgba(147,51,234,0.45)]"
+                          : "bg-gradient-to-r from-[#6d28d9] to-[#7c3aed] hover:from-[#7c3aed] hover:to-[#8b5cf6] border-purple-300/50 shadow-[0_6px_16px_rgba(109,40,217,0.3)]"
+                      }`}
                     >
-                      <Ban className="w-4 h-4 text-rose-400" />
-                      {t.dropRoadblock}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleToggleDrawAltRoute}
-                      className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-[#059669] to-[#10b981] hover:from-[#047857] hover:to-[#059669] border border-emerald-300/50 !text-white text-xs font-extrabold shadow-[0_6px_16px_rgba(5,150,105,0.32)] transition cursor-pointer"
-                    >
-                      <Route className="w-4 h-4 text-white" />
-                      {t.drawAltRoute}
+                      <PlusCircle className="w-4 h-4 text-purple-100" />
+                      {isAddingJunction ? t.cancelJunction : t.addJunction}
                     </button>
                   </div>
                 )}
@@ -5061,6 +5101,12 @@ export default function NairayahRoutesTrackerPage() {
               onToggleDrawAltRoute={handleToggleDrawAltRoute}
               onMapAddAltWaypoint={handleMapAddAltWaypoint}
               onDeleteAltRoute={handleDeleteRecommendedRoute}
+              isAddingJunction={isAddingJunction}
+              onToggleAddJunction={handleToggleAddJunction}
+              onMapAddJunction={async (xPercent, yPercent) => {
+                setIsAddingJunction(false);
+                await handleMapAddNode(xPercent, yPercent, "intersection");
+              }}
               onSetJunctionStatus={handleSetJunctionStatus}
               onMapAddNode={handleMapAddNode}
               onNodeClickAdmin={handleNodeClickAdmin}

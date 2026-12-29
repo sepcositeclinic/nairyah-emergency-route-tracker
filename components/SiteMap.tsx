@@ -108,6 +108,9 @@ interface SiteMapProps {
   onToggleDrawAltRoute: () => void;
   onMapAddAltWaypoint: (xPercent: number, yPercent: number) => void;
   onDeleteAltRoute: (routeId: string) => void;
+  isAddingJunction?: boolean;
+  onToggleAddJunction?: () => void;
+  onMapAddJunction?: (xPercent: number, yPercent: number) => void;
   onSetJunctionStatus: (node: MapNode, status: RoadStatus, reason: string) => void;
   onMapAddNode: (xPercent: number, yPercent: number) => void;
   onNodeClickAdmin: (node: MapNode) => void;
@@ -165,6 +168,9 @@ export default function SiteMap({
   onToggleDrawAltRoute,
   onMapAddAltWaypoint,
   onDeleteAltRoute,
+  isAddingJunction = false,
+  onToggleAddJunction,
+  onMapAddJunction,
   onSetJunctionStatus,
   onMapAddNode,
   onNodeClickAdmin,
@@ -349,6 +355,11 @@ export default function SiteMap({
       if (pt) onMapAddAltWaypoint(pt.x, pt.y);
       return;
     }
+    if (isAddingJunction && onMapAddJunction) {
+      const pt = clientToPercent(e.clientX, e.clientY);
+      if (pt) onMapAddJunction(pt.x, pt.y);
+      return;
+    }
     if (isPickingAnyDestination) {
       const pt = clientToPercent(e.clientX, e.clientY);
       if (pt) onMapPickDestination(pt.x, pt.y);
@@ -512,6 +523,7 @@ export default function SiteMap({
     isTriggeringEmergency ||
     isDroppingBlockPin ||
     isDrawingAltRoute ||
+    isAddingJunction ||
     isPickingAnyDestination ||
     (mode === "admin" &&
       (editorTool === "add_intersection" ||
@@ -631,6 +643,24 @@ export default function SiteMap({
                 <span>{isDrawingAltRoute ? t.cancelAlt : t.altRoute}</span>
               </button>
 
+              {canTriggerEmergency && onToggleAddJunction && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearPopovers();
+                    onToggleAddJunction();
+                  }}
+                  className={`pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full text-[11px] sm:text-xs font-extrabold backdrop-blur-md border transition cursor-pointer ${
+                    isAddingJunction
+                      ? "bg-purple-600 border-white text-white ring-2 ring-purple-300/80 animate-pulse shadow-[0_6px_18px_rgba(147,51,234,0.5)]"
+                      : "bg-gradient-to-r from-[#6d28d9] to-[#7c3aed] hover:brightness-110 border-purple-300/45 text-white shadow-[0_6px_16px_rgba(109,40,217,0.34)]"
+                  }`}
+                >
+                  <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-purple-100" />
+                  <span>{isAddingJunction ? t.cancelJunction : t.addJunction}</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => setShowAllLabels((v) => !v)}
@@ -689,6 +719,7 @@ export default function SiteMap({
             {(isTriggeringEmergency ||
               isDroppingBlockPin ||
               isDrawingAltRoute ||
+              isAddingJunction ||
               isPickingAnyDestination) && (
               <div
                 className={`absolute top-14 left-3 right-16 sm:right-auto z-20 px-3 py-2 rounded-xl border text-xs font-semibold shadow-xl backdrop-blur flex items-center gap-2 ${
@@ -698,6 +729,8 @@ export default function SiteMap({
                     ? "bg-red-950/95 border-red-500/60 text-red-100"
                     : isDrawingAltRoute
                     ? "bg-emerald-950/95 border-emerald-500/60 text-emerald-100"
+                    : isAddingJunction
+                    ? "bg-purple-950/95 border-purple-400/70 text-purple-100"
                     : "bg-sky-950/95 border-sky-500/60 text-sky-100"
                 }`}
               >
@@ -709,6 +742,8 @@ export default function SiteMap({
                     ? t.bannerRoadblock
                     : isDrawingAltRoute
                     ? `${t.bannerAltRoutePrefix} (${draftAltWaypoints.length} ${t.pts}).`
+                    : isAddingJunction
+                    ? t.bannerAddJunction
                     : t.bannerGoAnywhere}
                 </span>
               </div>
