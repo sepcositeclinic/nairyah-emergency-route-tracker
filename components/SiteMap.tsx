@@ -2286,54 +2286,83 @@ export default function SiteMap({
                           );
                         })()}
 
-                        {(isClinic || isZone || isSelectedZone || isClickedNode || isConnectSource || (mode === "admin" && showAllLabels)) && !isHovered && (
-                          <g
-                            transform={`translate(0, ${
-                              isClinic ? -24 : isSelectedZone || isClickedNode ? -19 : -15
-                            })`}
-                            pointerEvents="none"
-                            className={
-                              alwaysShowLabel
-                                ? "opacity-100"
-                                : "opacity-0 group-hover:opacity-100 transition-opacity duration-150"
-                            }
-                          >
-                            <rect
-                              x={-(pillTextW / 2 + 9)}
-                              y={-10}
-                              width={pillTextW + 18}
-                              height={17}
-                              rx={5.5}
-                              fill={
+                        {(isClinic || isZone || isSelectedZone || isClickedNode || isConnectSource || (mode === "admin" && showAllLabels)) && !isHovered && (() => {
+                          const isHighlightedPill =
+                            isClinic || isSelectedZone || isClickedNode || isConnectSource;
+                          const compactPillW = estimateSvgTextWidth(
+                            displayLabel,
+                            4.9,
+                            8.2
+                          );
+                          return (
+                            <g
+                              transform={`translate(0, ${
                                 isClinic
-                                  ? "#991b1b"
+                                  ? -21
                                   : isSelectedZone || isClickedNode
-                                  ? "#0369a1"
-                                  : "#0f172a"
-                              }
-                              fillOpacity={0.94}
-                              stroke={
-                                isClinic
-                                  ? "#fca5a5"
-                                  : isSelectedZone || isClickedNode
-                                  ? "#7dd3fc"
-                                  : "#38bdf8"
-                              }
-                              strokeWidth={1.1}
-                            />
-                            <text
-                              y={2}
-                              textAnchor="middle"
-                              fill="#ffffff"
-                              fontSize={8.8}
-                              fontWeight={
-                                isClinic || isSelectedZone || isClickedNode ? "bold" : "600"
+                                  ? -15
+                                  : -9.5
+                              })`}
+                              pointerEvents="none"
+                              className={
+                                alwaysShowLabel
+                                  ? "opacity-100"
+                                  : "opacity-0 group-hover:opacity-100 transition-opacity duration-150"
                               }
                             >
-                              {displayLabel}
-                            </text>
-                          </g>
-                        )}
+                              {isHighlightedPill ? (
+                                <>
+                                  <rect
+                                    x={-(compactPillW / 2 + 6)}
+                                    y={-8.5}
+                                    width={compactPillW + 12}
+                                    height={14}
+                                    rx={4.5}
+                                    fill={
+                                      isClinic
+                                        ? "#991b1b"
+                                        : isSelectedZone || isClickedNode
+                                        ? "#0369a1"
+                                        : "#1e1b4b"
+                                    }
+                                    fillOpacity={0.86}
+                                    stroke={
+                                      isClinic
+                                        ? "#fca5a5"
+                                        : isSelectedZone || isClickedNode
+                                        ? "#7dd3fc"
+                                        : "#c084fc"
+                                    }
+                                    strokeWidth={0.9}
+                                  />
+                                  <text
+                                    y={1.6}
+                                    textAnchor="middle"
+                                    fill="#ffffff"
+                                    fontSize={7.5}
+                                    fontWeight="bold"
+                                  >
+                                    {displayLabel}
+                                  </text>
+                                </>
+                              ) : (
+                                <text
+                                  y={1.2}
+                                  textAnchor="middle"
+                                  fill={mapTheme === "dark" ? "#f8fafc" : "#0f172a"}
+                                  stroke={mapTheme === "dark" ? "#060f24" : "#ffffff"}
+                                  strokeWidth={2.4}
+                                  strokeLinejoin="round"
+                                  style={{ paintOrder: "stroke fill" }}
+                                  fontSize={6.5}
+                                  fontWeight="700"
+                                >
+                                  {displayLabel}
+                                </text>
+                              )}
+                            </g>
+                          );
+                        })()}
                       </g>
                     );
                   })}
